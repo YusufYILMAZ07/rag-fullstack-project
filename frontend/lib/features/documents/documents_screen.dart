@@ -1,0 +1,206 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/network/api_exception.dart';
+import '../../data/models.dart';
+import '../../providers/app_providers.dart';
+import '../common/widgets/empty_state.dart';
+import 'widgets/document_tile.dart';
+
+/// PDF yükleme + canlı indeksleme ekranı (seçili ders için).
+class DocumentsScreen extends ConsumerStatefulWidget {
+  const DocumentsScreen({super.key});
+
+  @override
+  ConsumerState<DocumentsScreen> createState() => _DocumentsScreenState();
+}
+
+class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
+  bool _uploading = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final course = ref.watch(selectedCourseProvider);
+    if (course == null) {
+      return EmptyState(
+        icon: Icons.menu_book_outlined,
+        title: 'Önce bir ders seçin',
+        message:
+            'PDF yüklemek için Dersler sekmesinden bir ders oluşturun veya '
+            'seçin.',
+        action: FilledButton.icon(
+          onPressed: () => ref.read(selectedTabProvider.notifier).state = 0,
+          icon: const Icon(Icons.school_outlined, size: 18),
+          label: const Text('Derslerime git'),
+        ),
+      );
+    }
+
+    final documentsAsync = ref.watch(documentsProvider(course.id));
+    final documents = documentsAsync.valueOrNull ?? const <PdfDocument>[];
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(course.name, style: theme.textTheme.headlineSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${documents.length} PDF · indeksleme otomatik başlar',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 10,
+                children: [
+                  IconButton(
+                    tooltip: 'Belgeleri yenile',
+                    onPressed: () => _refresh(course),
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _uploading ? null : () => _pickAndUpload(course),
+                    icon: _uploading
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.upload_file_rounded, size: 18),
+                    label: Text(_uploading ? 'Yükleniyor…' : 'PDF Yükle'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _refresh(course),
+            child: documents.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      SizedBox(
+                        height: 360,
+                        child: EmptyState(
+                          icon: Icons.upload_file_outlined,
+                          title: documentsAsync.isLoading
+                              ? 'Belgeler yükleniyor…'
+                              : 'Henüz PDF yok',
+                          message:
+                              'Ders PDF\'lerini yükle; sayfa çıkarma, OCR, '
+                              'parçalama ve indeksleme otomatik yapılır.',
+                        ),
+                      ),
+                    ],
+                  )
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                    itemCount: documents.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) =>
+                        DocumentTile(document: documents[index]),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+
+  Future<void> _refresh(Course course) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(documentRepositoryProvider).refresh(course.id);
+    } on ApiException catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Belgeler yenilenemedi: ${error.message}')),
+      );
+    }
+  }
+
+  Future<void> _pickAndUpload(Course course) async {
+    final selection = await FilePicker.pickFiles(
+      allowMultiple: true,
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+      dialogTitle: 'PDF seç',
+    );
+    if (selection == null || selection.files.isEmpty) {
+      return;
+    }
+    final paths = selection.files
+        .map((file) => file.path)
+        .whereType<String>()
+        .toList(growable: false);
+    if (paths.isEmpty) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+
+    setState(() => _uploading = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final uploaded = await ref
+          .read(documentRepositoryProvider)
+          .upload(course.id, paths);
+      ref.invalidate(documentsProvider(course.id));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${uploaded.length} PDF kuyruğa alındı; indeksleme sürüyor.',
+          ),
+        ),
+      );
+    } on ApiException catch (error) {
+      if (error.isConflict) {
+        await _showConflict(error);
+      } else {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Yükleme başarısız: ${error.message}')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _uploading = false);
+      }
+    }
+  }
+
+  Future<void> _showConflict(ApiException error) async {
+    final fileName = error.conflictFileName ?? 'Seçtiğiniz PDF';
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Bu PDF zaten yüklü'),
+        content: Text(
+          '"$fileName" dosyası bu derste daha önce yüklenmiş (SHA-256 '
+          'özeti aynı). Mükerrer indekslemeyi önlemek için yükleme '
+          'reddedildi.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Anladım'),
+          ),
+        ],
+      ),
+    );
+  }
+}

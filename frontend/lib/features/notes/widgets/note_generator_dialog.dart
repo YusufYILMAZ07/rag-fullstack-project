@@ -1,0 +1,380 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../data/models.dart';
+import '../../../providers/app_providers.dart';
+
+Future<bool?> showNoteGeneratorDialog(
+  BuildContext context, {
+  required String courseId,
+}) => showDialog<bool>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => NoteGeneratorDialog(courseId: courseId),
+);
+
+/// Map-Reduce not üretimi: format/odak seçimi + SSE aşama göstergesi +
+/// canlı Markdown önizlemesi.
+class NoteGeneratorDialog extends ConsumerStatefulWidget {
+  const NoteGeneratorDialog({super.key, required this.courseId});
+
+  final String courseId;
+
+  @override
+  ConsumerState<NoteGeneratorDialog> createState() =>
+      _NoteGeneratorDialogState();
+}
+
+class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
+  final TextEditingController _title = TextEditingController();
+  String _format = NoteFormats.detailed;
+  String _focus = NoteFocuses.concepts;
+  bool _save = true;
+  bool _generating = false;
+  bool _done = false;
+  String _buffer = '';
+  String? _error;
+  String _stageLabel = '';
+  double _progress = 0;
+  StreamSubscription<NoteStreamEvent>? _subscription;
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    _title.dispose();
+    super.dispose();
+  }
+
+  void _start() {
+    setState(() {
+      _generating = true;
+      _done = false;
+      _buffer = '';
+      _error = null;
+      _stageLabel = 'Hazırlanıyor…';
+      _progress = 0;
+    });
+    final request = NoteStreamRequest(
+      courseId: widget.courseId,
+      format: _format,
+      focus: _focus,
+      title: _title.text.trim().isEmpty ? null : _title.text.trim(),
+      save: _save,
+    );
+    _subscription = ref
+        .read(noteRepositoryProvider)
+        .generateStream(request)
+        .listen(
+          _onEvent,
+          onError: (Object error) {
+            if (!mounted) {
+              return;
+            }
+            setState(() {
+              _generating = false;
+              _error = error is ApiException
+                  ? error.message
+                  : 'Ders notu üretilemedi: $error';
+            });
+          },
+          onDone: () {
+            if (mounted) {
+              setState(() => _generating = false);
+            }
+          },
+        );
+  }
+
+  void _onEvent(NoteStreamEvent event) {
+    if (!mounted) {
+      return;
+    }
+    switch (event) {
+      case final NoteStageEvent stage:
+        setState(() {
+          _stageLabel = stage.label;
+          _progress = stage.progress;
+        });
+      case final NoteTokenEvent token:
+        setState(() => _buffer += token.text);
+      case final NoteDoneEvent done:
+        setState(() {
+          _generating = false;
+          _done = true;
+          _progress = 1;
+          _stageLabel = 'Tamamlandı';
+          if (_buffer.isEmpty) {
+            _buffer = done.note?.markdown ?? '';
+          }
+        });
+        ref.invalidate(notesProvider(widget.courseId));
+        _subscription?.cancel();
+      case final NoteErrorEvent error:
+        setState(() {
+          _generating = false;
+          _error = error.message;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final showPreview = _generating || _done || _buffer.isNotEmpty;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 820,
+          maxHeight: size.height * 0.9,
+          minWidth: size.width < 520 ? size.width - 40 : 520,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.auto_awesome_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Ders Notu Üret',
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Kapat',
+                    onPressed: _generating
+                        ? null
+                        : () => Navigator.of(context).pop(_done),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (!showPreview)
+                Flexible(
+                  child: SingleChildScrollView(child: _buildForm(theme)),
+                ),
+              if (showPreview) ...[
+                Row(
+                  children: [
+                    if (_generating)
+                      const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                    const SizedBox(width: 8),
+                    Text(_stageLabel, style: theme.textTheme.labelLarge),
+                    const Spacer(),
+                    Text(
+                      '${(_progress * 100).round()}%',
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(value: _progress),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 10),
+                  _ErrorBox(message: _error!),
+                ],
+                const SizedBox(height: 12),
+                Flexible(child: _previewContent(theme)),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    if (_done)
+                      Text(
+                        'Not kaydedildi ve listeye eklendi.',
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    const Spacer(),
+                    if (_generating)
+                      TextButton(
+                        onPressed: () {
+                          _subscription?.cancel();
+                          setState(() => _generating = false);
+                        },
+                        child: const Text('Durdur'),
+                      )
+                    else
+                      FilledButton(
+                        onPressed: () => Navigator.of(context).pop(_done),
+                        child: const Text('Tamam'),
+                      ),
+                  ],
+                ),
+              ],
+              if (!showPreview) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('Vazgeç'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: _start,
+                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      label: const Text('Üret'),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _previewContent(ThemeData theme) {
+    final markdown = _buffer;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: SingleChildScrollView(
+        child: markdown.trim().isEmpty
+            ? Text(
+                _generating
+                    ? 'Kaynaklar taranıyor, not hazırlanıyor…'
+                    : 'İçerik boş döndü.',
+                style: theme.textTheme.bodySmall,
+              )
+            : MarkdownBody(
+                data: markdown,
+                selectable: true,
+                styleSheet: MarkdownStyleSheet(
+                  p: theme.textTheme.bodyMedium,
+                  h1: theme.textTheme.headlineMedium,
+                  h2: theme.textTheme.headlineSmall,
+                  h3: theme.textTheme.titleLarge,
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildForm(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Kaynak: dersin indekslenmiş PDF\'leri (Map-Reduce ile bölümlenir).',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          initialValue: _format,
+          decoration: const InputDecoration(labelText: 'Format'),
+          items: [
+            for (final format in NoteFormats.values)
+              DropdownMenuItem(
+                value: format,
+                child: Text(NoteFormats.label(format)),
+              ),
+          ],
+          onChanged: (value) {
+            if (value != null) {
+              setState(() => _format = value);
+            }
+          },
+        ),
+        const SizedBox(height: 6),
+        Text(
+          NoteFormats.description(_format),
+          style: theme.textTheme.labelSmall,
+        ),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          initialValue: _focus,
+          decoration: const InputDecoration(labelText: 'Odak'),
+          items: [
+            for (final focus in NoteFocuses.values)
+              DropdownMenuItem(
+                value: focus,
+                child: Text(NoteFocuses.label(focus)),
+              ),
+          ],
+          onChanged: (value) {
+            if (value != null) {
+              setState(() => _focus = value);
+            }
+          },
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _title,
+          decoration: const InputDecoration(
+            labelText: 'Başlık (isteğe bağlı)',
+            hintText: 'Boş bırakılırsa ders adından üretilir',
+          ),
+        ),
+        const SizedBox(height: 6),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _save,
+          onChanged: (value) => setState(() => _save = value),
+          title: const Text('Üretilen notu kaydet'),
+          subtitle: const Text(
+            'Kapatırsanız yalnızca önizleme gösterilir, listeye eklenmez.',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ErrorBox extends StatelessWidget {
+  const _ErrorBox({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        message,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: scheme.onErrorContainer),
+      ),
+    );
+  }
+}

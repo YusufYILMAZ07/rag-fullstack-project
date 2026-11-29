@@ -234,6 +234,45 @@ def test_due_cards_and_sm2_review_flow(study_api) -> None:
     assert due_at - datetime.now(UTC) <= timedelta(days=1, minutes=1)
 
 
+def test_quiz_endpoint_returns_persisted_questions(study_api) -> None:
+    api, _ = study_api
+    course_id = _course(api)
+    api.vector_store.records = [SimpleNamespace(text=LONG_TEXT, metadata={})]
+    generated = _generate(
+        api, {"course_id": course_id, "card_count": 1, "question_count": 1}
+    )
+    assert generated.status_code == 201, generated.text
+    expected = generated.json()["quiz"]
+    assert len(expected) == 1
+
+    response = api.client.get(f"/api/courses/{course_id}/quiz")
+
+    assert response.status_code == 200, response.text
+    questions = response.json()
+    assert {item["id"] for item in questions} == {item["id"] for item in expected}
+    first = questions[0]
+    assert len(first["options"]) == 4
+    assert first["correct_index"] == 0
+    assert first["explanation"] == "Türev limit ile tanımlanır."
+    assert first["source_ref"] == "analiz.pdf, s. 3"
+    assert first["course_id"] == course_id
+
+    limited = api.client.get(f"/api/courses/{course_id}/quiz", params={"limit": 1})
+    assert limited.status_code == 200, limited.text
+    assert len(limited.json()) == 1
+
+    empty_course = _course(api, name="Boş Ders")
+    empty = api.client.get(f"/api/courses/{empty_course}/quiz")
+    assert empty.status_code == 200
+    assert empty.json() == []
+
+    assert api.client.get("/api/courses/yok/quiz").status_code == 404
+    assert (
+        api.client.get(f"/api/courses/{course_id}/quiz", params={"limit": 0}).status_code
+        == 422
+    )
+
+
 def test_study_error_cases(study_api) -> None:
     api, _ = study_api
     course_id = _course(api)

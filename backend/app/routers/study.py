@@ -3,6 +3,7 @@
 * ``POST /study/generate`` — ders veya not üzerinden kart + 4 şıklı quiz üretir
 * ``GET /study/due?course_id=`` — zamanı gelen kartlar (SM-2)
 * ``GET /courses/{id}/flashcards`` — dersin tüm kartları
+* ``GET /courses/{id}/quiz`` — SQLite'a kaydedilmiş quiz soruları (``limit``)
 * ``POST /flashcards/{id}/review`` — SM-2 kalite puanı (0-5) ile tekrarı işler
 
 Üretim çıktısı Pydantic ile katı doğrulanır; bozuk JSON'da servis bir kez
@@ -193,6 +194,33 @@ async def list_flashcards(
         .all()
     )
     return [FlashcardRead.model_validate(row) for row in rows]
+
+
+@router.get(
+    "/courses/{course_id}/quiz",
+    response_model=list[QuizQuestionRead],
+    summary="Dersin quiz soruları",
+)
+async def list_quiz_questions(
+    course_id: str,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    limit: Annotated[int, Query(ge=1, le=100, description="Döndürülecek soru sayısı")] = 20,
+) -> list[QuizQuestionRead]:
+    """Dersin kayıtlı quiz sorularını yeni→eski sırada, en fazla ``limit`` döndürür."""
+    await _get_course(session, course_id)
+    rows = (
+        (
+            await session.execute(
+                select(QuizQuestion)
+                .where(QuizQuestion.course_id == course_id)
+                .order_by(QuizQuestion.created_at.desc(), QuizQuestion.id.desc())
+                .limit(limit)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return [QuizQuestionRead.model_validate(row) for row in rows]
 
 
 @router.post(

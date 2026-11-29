@@ -19,8 +19,9 @@ build/
 
 # ---------------- Uygulama verisi (offline runtime) ----------------
 # SQLite, ChromaDB, BM25 indeksleri, yüklenen PDF'ler burada tutulur.
-data/
-backend/data/
+# Dikkat: yalnızca kök seviyedeki `data/`; `frontend/lib/data/` kaynak koddur.
+/data/
+/backend/data/
 # PDF dışa aktarma fontları (ör. DejaVuSans.ttf) offline kurulum için repoda tutulabilir.
 backend/app/assets/fonts/*.tmp
 # Eski prototipten kalan indeks/önbellek klasörleri (artık APP_DATA_DIR altında).

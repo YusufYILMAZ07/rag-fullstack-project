@@ -4,9 +4,9 @@
 > PDF içeriğiyle **kaynak atıflı soru-cevap** yapan ve **internet bağlantısı olmadan**
 > çalışan bir bitirme projesi.
 
-**Durum:** Adım 2/4 tamamlandı — backend çekirdeği, PDF/OCR + RAG motoru ve
-`/api` uçlarının tamamı (ders, belge, not, sohbet, çalışma) hazır.
-Sırada: Adım 3 (Flutter + drift), Adım 4 (RAG benchmark).
+**Durum:** Adım 3/4 tamamlandı — backend `/api` sözleşmesi (ders, belge, not, sohbet,
+çalışma) ve Flutter + `drift` tabanlı **%100 offline-first** istemci (5 modül, SSE canlı
+akışlar, çevrimdışı SM-2 kuyruğu) hazır. Sırada: Adım 4 (RAG benchmark + tez metni).
 
 ---
 
@@ -76,7 +76,7 @@ offline-ders-notu/
 │   ├── app/
 │   │   ├── main.py                  # lifespan, CORS, hata işleyicileri, /health
 │   │   ├── deps.py                  # servis kayıt defteri (Depends için)
-│   │   ├── core/                    # config, logging, errors, http, utils, enums
+│   │   ├── core/                    # config, logging, errors, http, utils, enums, sse
 │   │   ├── db/                      # base, types (UTC), models, session (WAL/FK)
 │   │   ├── schemas/                 # course, document, note, chat, flashcard, health
 │   │   ├── rag/                     # chunking, embeddings, vector_store, bm25,
@@ -87,8 +87,19 @@ offline-ders-notu/
 │   │   └── assets/fonts/            # PDF export için DejaVuSans (setup indirir)
 │   ├── scripts/
 │   │   └── smoke_offline.py         # uçtan uca duman testi (PDF → RAG → export)
-│   └── tests/                       # 15 test dosyası, 92 test (~4 sn)
-├── frontend/                        # Flutter istemcisi (Adım 3); .env → API_BASE_URL
+│   └── tests/                       # 15 test dosyası, 93 test (~4 sn)
+├── frontend/                        # Flutter istemcisi (Adım 3 — hazır)
+│   ├── lib/
+│   │   ├── core/                    # config (API_BASE_URL + ayar), M3 tema, SSE, SM-2
+│   │   ├── data/
+│   │   │   ├── local/app_database.dart  # drift şeması: 7 tablo + kuyruk + sorgular
+│   │   │   ├── remote/api_client.dart   # /health + tüm /api uçları, SSE akışları
+│   │   │   ├── models.dart              # arayüz modelleri (ders, not, kart, atıf…)
+│   │   │   └── repositories/            # offline-first ders/belge/not/sohbet/çalışma
+│   │   ├── providers/               # Riverpod sağlayıcıları + senkron kontrolcüsü
+│   │   ├── features/                # shell, courses, documents, notes, chat, study
+│   │   └── main.dart
+│   └── test/                        # SSE ayrıştırma, offline kuyruk, API istemcisi
 └── data/                            # git dışı: app.db, chroma/, bm25/, uploads/
 ```
 
@@ -198,6 +209,7 @@ Kurulumdan sonra **internet bağlantısı kapatılabilir**; uygulama yalnızca
 | `POST` | `/api/study/generate` | `StudyService.generate` (not veya ders içeriğinden kart + quiz) |
 | `GET` | `/api/study/due?course_id=` | Zamanı gelen kartlar (SM-2) |
 | `GET` | `/api/courses/{id}/flashcards` | Dersin tüm kartları |
+| `GET` | `/api/courses/{id}/quiz?limit=` | SQLite'a kaydedilmiş quiz soruları (yeni → eski, `limit` 1–100) |
 | `POST` | `/api/flashcards/{id}/review` | `srs.review` (SM-2 kalite 0–5) |
 
 > PDF yükleme `202 Accepted` döner; dosya 1 MB'lık parçalarla okunur ve
@@ -261,7 +273,47 @@ Chroma'nın varsayılan ONNX modelini indirme girişimi olmaz. HTTP istemcisi
 bırakılır. OCR varsayılan olarak 150 DPI ve ilk 40 sayfayla sınırlıdır; PDF başına üst
 sınır 50 MB'tır. 8 GB cihazda takas baskısı oluşmaz.
 
-## 7. Yol haritası: Adım 2–4 (Adım 2 tamamlandı)
+## 7. Flutter istemcisi (Adım 3 — tamamlandı)
+
+`frontend/` altındaki istemci **offline-first** çalışır: her okuma önce `drift`
+(SQLite) yerel tablosundan anında gelir; backend erişilebilirse arka planda
+`/api` çağrılarıyla güncellenir. Sunucu kapalıyken uygulama çökmez, üstte
+"Çevrimdışı Mod — Yerel Önbellek Aktif" durum çubuğu görünür.
+
+| Katman | Dosya | Görev |
+|---|---|---|
+| Ayar | `core/config/app_config.dart` | `--dart-define=API_BASE_URL`; varsayılan Android emülatörü `10.0.2.2:8000`, macOS/iOS/masaüstü `127.0.0.1:8000`; adres `SharedPreferences`'tan değiştirilebilir |
+| Tema | `core/theme/app_theme.dart` | Material 3 aydınlık + karanlık tema; seçim kalıcı (`ThemeMode.system` dahil) |
+| SSE | `core/network/sse_client.dart` | `event:`/`data:` satırlarını, çok satırlı veriyi, parçalı gelen UTF-8'i ve `: ping` heartbeat'ini ayrıştırır; abonelik iptalinde bağlantıyı kapatır |
+| Yerel DB | `data/local/app_database.dart` | 7 tablo: ders, belge, not, sohbet, flashcard, quiz + `PendingReviews` kuyruğu; ders sayaçları tek sorguda |
+| API | `data/remote/api_client.dart` | `/health`, `/health/live` ve tüm `/api` uçları; SSE açan akış metotları; RFC 5987 dosya adı çözümü |
+| Depo | `data/repositories/` | Ders/belge/not/sohbet/çalışma için offline-first okuma + upsert; çevrimdışıyken Markdown'ı yerelden üretme |
+| Durum | `providers/` | Riverpod sağlayıcıları; `SyncController` 20 sn'de bir `/health/live` yoklar, çevrimiçi olunca kuyruğu boşaltır |
+
+**Çevrimdışı SM-2 kuyruğu.** Kart puanı önce `drift` üzerinde SM-2 ile uygulanır
+(aralık/kolaylık/tekrar sayısı güncellenir) ve `PendingReviews` tablosuna yazılır.
+`GET /health/live` başarılı olduğunda `SyncController` kuyruğu sırayla
+`POST /api/flashcards/{id}/review` ucuna gönderir, sunucunun döndürdüğü takvimi
+yerel karta yazar ve satırı kuyruktan siler. Kart silinmişse (404) satır düşürülür.
+
+**Ekranlar.** `NavigationRail` (≥900 px) / `NavigationBar` (mobil) kabuğu altında
+beş modül: Derslerim + sistem sağlığı, PDF belgeleri + canlı indeksleme,
+Map-Reduce notları + md/pdf dışa aktarma, atıflı RAG sohbeti, flashcard + quiz.
+Eski prototipin `/api/v1/upload-pdf`, `/api/v1/courses`, `/api/v1/study-notes`
+çağrıları tamamen kaldırıldı; istemci yalnızca yeni `/api` sözleşmesini kullanır.
+
+```bash
+cd frontend
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs   # drift kodu üretir
+flutter analyze && flutter test
+flutter run -d macos                                        # M1 Air (masaüstü)
+```
+
+> `app_database.g.dart` depoda tutulur; `flutter pub get` sonrası kod üretimi
+> yalnızca şema değiştiğinde gerekir.
+
+## 8. Yol haritası: Adım 2–4 (Adım 2–3 tamamlandı)
 
 **Adım 1 (tamamlandı).** PDF/OCR metin çıkarımı, sayfa bazlı parçalama, bge-m3 embedding,
 ChromaDB + BM25 hibrit getirimi, Map-Reduce not üretimi, dışa aktarma, `/health` uç noktası,
@@ -276,30 +328,47 @@ ChromaDB + BM25 hibrit getirimi, Map-Reduce not üretimi, dışa aktarma, `/heal
 | `documents` | `GET/POST /courses/{id}/documents`, `GET/DELETE /documents/{id}`, `GET /documents/{id}/status` | SHA-256 mükerrer denetimi, parçalı okuma + 413, SSE ilerleme | ✅ |
 | `notes` | `POST /notes`, `POST /notes/stream`, `GET /notes`, `GET/DELETE /notes/{id}`, `GET /notes/{id}/export` | Map-Reduce üretim, SSE aşamaları, md/pdf indirme | ✅ |
 | `chat` | `POST /chat/ask`, `POST /chat/ask/stream`, `GET/DELETE /courses/{id}/chat/history` | Atıflı yanıt + SQLite geçmiş | ✅ |
-| `study` | `POST /study/generate`, `GET /study/due`, `GET /courses/{id}/flashcards`, `POST /flashcards/{id}/review` | JSON temizleme + 1 retry, SM-2 takvimi | ✅ |
+| `study` | `POST /study/generate`, `GET /study/due`, `GET /courses/{id}/flashcards`, `GET /courses/{id}/quiz`, `POST /flashcards/{id}/review` | JSON temizleme + 1 retry, SM-2 takvimi | ✅ |
 
 **Geriye dönük uyumluluk yok.** Eski prototipin `/api/v1/...` yolları için uyumluluk
 katmanı eklenmedi; Flutter istemcisi Adım 3'te doğrudan yeni `/api` sözleşmesine
 taşınacak, böylece iki ayrı sözleşme bakım yükü oluşmaz.
 
-**Adım 3 — Arayüz (Flutter + drift).** Masaüstü/mobil istemci: ders ve dosya yönetimi,
-PDF görüntüleyici (atıfa tıklayınca ilgili sayfaya gitme), not düzenleyici, kart çalışma
-ekranı ve `drift` ile çevrimdışı önbellek. Tüm ağ trafiği `localhost:8000` (SSE akışı dahil).
+**Adım 3 (tamamlandı).** `frontend/` altında Flutter + `drift` istemcisi:
+
+| Modül | Ne yapar |
+|---|---|
+| Derslerim | `/health` özeti (Ollama, `qwen2.5:3b`, `bge-m3`, ChromaDB, OCR, online/offline), ders kartları + belge/not/tekrar sayıları, oluşturma/düzenleme/onaylı silme, tema ve sunucu adresi ayarı |
+| Belgeler | Çoklu PDF yükleme (`file_picker`), 409 SHA-256 mükerrer uyarısı, `/documents/{id}/status` SSE ile canlı ilerleme, belge silme |
+| Notlar | Cornell / sınav özeti / detaylı format + odak seçimi, `/notes/stream` SSE aşamaları ve canlı Markdown önizlemesi, offline okuma, md/pdf dışa aktarma |
+| Sohbet | `/chat/ask/stream` ile kelime kelime yanıt, genişletilebilir atıf kartları (`[Dosya.pdf, s. X]` + alıntı), yerel geçmiş ve temizleme |
+| Çalışma | `/study/generate` + `GET /courses/{id}/quiz`, dönen flashcard + 4 SM-2 puanı, 4 şıklı quiz, anında vurgu/açıklama ve skor özeti |
+
+`drift` şeması 7 tablo + `PendingReviews` kuyruğu içerir; çevrimdışı çözülen
+puanlar bağlantı gelince otomatik gönderilir. SSE istemcisi `event:`/`data:`
+çerçevesini, `: ping` heartbeat'ini ve parçalı UTF-8'i yönetir. Testler:
+`sse_client_test.dart` (ayrıştırma/iptal/hata), `offline_sync_test.dart`
+(bellek içi drift + kuyruk senkronu), `api_client_test.dart` (mock HTTP).
 
 **Adım 4 — Ölçüm ve tez metni.** Getirim doğruluğu (Recall@k, MRR), yanıt uygunluğu
 (atıf doğruluğu, uydurma oranı) ve kaynak tüketimi (RAM tepe noktası, ilk token gecikmesi,
 sayfa başına süre).
 
-## 8. Test ve ölçüm planı
+## 9. Test ve ölçüm planı
 
-**Otomatik testler (92 test, ~4 sn).**
+**Otomatik testler (backend 93 + Flutter 24, toplam 117).**
 
 ```bash
 cd backend
-.venv/bin/python -m pytest -q                          # birim + API testleri
-.venv/bin/ruff check app tests scripts                 # lint kapısı
-.venv/bin/python scripts/smoke_offline.py              # PDF → Chroma → getirim → export
+.venv/bin/python -m pytest -q -k "not smoke"            # birim + API testleri (~4 sn)
+.venv/bin/ruff check app tests scripts                   # lint kapısı
+.venv/bin/python scripts/smoke_offline.py                # PDF → Chroma → getirim → export
 APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + yerel LLM
+
+cd ../frontend
+flutter pub get
+flutter analyze                                          # No issues found!
+flutter test                                             # SSE, offline kuyruk, API istemcisi
 ```
 
 Kapsam: metin normalizasyonu, sayfa bazlı parçalama, Türkçe BM25 kök/stopword davranışı,
@@ -308,7 +377,16 @@ PDF çıkarımı ve OCR baypası, `ValidationAppError` eşlemesi, atıf normaliz
 (`[1]` → `[Dosya.pdf, s. N]`), SSE akışında bölünen atıf işaretlerinin tamponlanması,
 `/health` sözleşmesi, Step 1 performans ayarları, ders/belge uçlarının silme ve mükerrer
 denetimi, not üretiminin SSE aşamaları + md/pdf dışa aktarma, sohbet atıfları ve geçmişi,
-SM-2 tekrar takvimi ile çalışma seti üretiminde bozuk JSON retry davranışı.
+SM-2 tekrar takvimi, çalışma seti üretiminde bozuk JSON retry davranışı ve
+`GET /api/courses/{id}/quiz` okuma ucu (limit/404/boş liste).
+
+Flutter tarafında (`frontend/test/`): SSE çerçevesi (çok satırlı `data`, `: ping`
+heartbeat, keyfi parça sınırları, CRLF, HTTP hata zarfı, abonelik iptali),
+bellek içi `drift` ile çevrimdışı not okuma + `PendingReviews` kuyruğunun
+çevrimiçi olunca boşalması, ders sayaçlarının yerel tablolardan hesaplanması ve
+mock HTTP istemcisiyle tüm yeni `/api` yanıtlarının (ders, quiz, sohbet atıfları,
+sağlık, hata zarfı, RFC 5987 dışa aktarma adı) ayrıştırılması; ayrıca çevrimdışı
+açılışta kabuğun ve "Çevrimdışı Mod" çubuğunun görünmesi (`app_shell_test.dart`).
 
 **Getirim benchmark'ı (Adım 4'te eklenecek `tests/benchmarks/`).** 30–40 soruluk, elle
 etiketlenmiş Türkçe altın küme (soru + beklenen dosya/sayfa). Metrikler: Recall@5,
@@ -322,7 +400,7 @@ bağlam dışı sorularda sabit "bulunamadı" cümlesinin yakalanma oranı (uydu
 **Kaynak ölçümü.** Her aşamada RSS okunur (`psutil`), embedding/LLM adımlarında `tracemalloc`
 tepe noktası raporlanır; 8 GB cihazda takas kullanımı izlenir.
 
-## 9. Sorun giderme
+## 10. Sorun giderme
 
 | Belirti | Neden | Çözüm |
 |---|---|---|
@@ -335,15 +413,23 @@ tepe noktası raporlanır; 8 GB cihazda takas kullanımı izlenir.
 | Yanıtlar çok yavaş, disk takas | Model RAM'e sığmıyor | `APP_LLM_MODEL=qwen2.5:1.5b`, `APP_LLM_MAX_CONCURRENCY=1` |
 | `MissingGreenlet` | Eksik `greenlet` | `requirements.txt` sabit sürümleriyle kur |
 | Disk dolu | Model + venv + uploads | `ollama rm` ile kullanılmayan modelleri kaldır |
+| Flutter: "Sunucuya ulaşılamıyor" | Backend kapalı veya adres yanlış | Ayarlar → Sunucu; macOS/iOS `127.0.0.1:8000`, Android emülatörü `10.0.2.2:8000` |
+| Flutter: `Target of URI doesn't exist: app_database.g.dart` | drift kodu üretilmemiş | `dart run build_runner build --delete-conflicting-outputs` |
+| Flutter: yeni alanlar görünmüyor | Yerel önbellek eski | Üstteki yenile düğmesi veya `data/` altındaki yerel SQLite'ı temizle |
 
-## 10. Sınırlar ve varsayımlar
+## 11. Sınırlar ve varsayımlar
 
 - OCR varsayılan olarak **kapalı**; taranmış PDF'ler için opsiyonel `rapidocr-onnxruntime`
   bağımlılığı ve `APP_OCR_ENABLED=true` gerekir.
 - Embedding'ler Ollama `/api/embed` üzerinden üretilir. Model değişirse koleksiyon
   yeniden indekslenmelidir (boyut doğrulaması bunu zorunlu kılar).
 - Tek kullanıcı/localhost varsayımı: kimlik doğrulama yok, CORS yalnızca localhost.
-- Kalıcı veriler `APP_DATA_DIR` altında toplanır (`app.db`, `chroma/`, `uploads/`).
+- Flutter istemcisinde not üretimi, PDF indeksleme, RAG sohbeti ve çalışma seti
+  üretimi **sunucu + Ollama** gerektirir; çevrimdışıyken bu işlemler kapalıdır ama
+  kayıtlı notlar, sohbet geçmişi, flashcard ve quiz tamamen yerelden çalışır.
+  Çevrimdışı çözülen SM-2 puanları kuyrukta bekler ve bağlantı gelince gönderilir.
+- Kalıcı veriler `APP_DATA_DIR` altında toplanır (`app.db`, `chroma/`, `uploads/`);
+  Flutter yerel kopyası cihazdaki `drift` SQLite dosyasındadır.
 - Çıktı kalitesi modelin Türkçe yeteneğine bağlıdır; `qwen2.5:3b` 8 GB için önerilen
   dengedir, `1.5b` daha hızlı ama daha yüzeyseldir.
 
