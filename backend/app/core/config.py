@@ -1,0 +1,165 @@
+"""Uygulama yapılandırması — tek kaynak.
+
+Tüm ayarlar `.env` dosyasından veya ortam değişkenlerinden (`APP_` öneki) okunur.
+Varsayılanlar 8 GB M1 MacBook Air'de %100 offline çalışacak şekilde seçilmiştir:
+
+* LLM: Ollama üzerinden ``qwen2.5:3b`` (``num_ctx=4096``), 16 GB+ için ``qwen2.5:7b``
+* Embedding: Ollama üzerinden ``bge-m3`` (1024 boyut)
+* Vektör deposu: kalıcı ``ChromaDB`` + ``BM25`` (hibrit, RRF)
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# .../backend/app/core/config.py -> backend/  ve  proje kökü
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+PROJECT_DIR = BACKEND_DIR.parent
+
+
+class Settings(BaseSettings):
+    """Doğrulanmış uygulama ayarları."""
+
+    model_config = SettingsConfigDict(
+        env_file=(PROJECT_DIR / ".env", BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        env_prefix="APP_",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # ---------------------------------------------------------------- genel
+    app_name: str = "Offline Ders Notu"
+    app_version: str = "0.1.0"
+    log_level: str = "INFO"
+    api_prefix: str = "/api"
+    data_dir: Path = PROJECT_DIR / "data"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    # ------------------------------------------------------ Ollama / yerel LLM
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    llm_model: str = "qwen2.5:3b"
+    llm_num_ctx: int = Field(default=4096, ge=512)
+    llm_temperature: float = Field(default=0.2, ge=0.0, le=2.0)
+    #: 8 GB bellekte aynı anda tek üretim güvenli sınırdır.
+    llm_max_concurrency: int = Field(default=1, ge=1, le=8)
+    llm_request_timeout: float = Field(default=600.0, gt=0)
+    llm_keep_alive: str = "15m"
+    llm_preload_on_start: bool = False
+
+    # ------------------------------------------------------- yerel embedding
+    embedding_model: str = "bge-m3"
+    embedding_dim: int = Field(default=1024, ge=64)
+    embedding_batch_size: int = Field(default=16, ge=1, le=128)
+    embedding_timeout: float = Field(default=180.0, gt=0)
+
+    # ------------------------------------------------------------- PDF / OCR
+    ocr_enabled: bool = True
+    #: Sayfada bundan az metin varsa sayfa "taranmış" kabul edilip OCR denenir.
+    ocr_min_page_chars: int = Field(default=60, ge=0)
+    ocr_dpi: int = Field(default=250, ge=72, le=600)
+    #: 0 = sınırsız (güvenlik valfi).
+    ocr_max_pages: int = Field(default=0, ge=0)
+    pdf_max_mb: int = Field(default=200, ge=1)
+    #: Sayfaların bu oranında tekrar eden satırlar (üstbilgi/altbilgi) temizlenir.
+    pdf_repeat_line_threshold: float = Field(default=0.6, gt=0, le=1)
+    #: İndekslemeye alınmayacak kadar kısa sayfalar (ör. sadece sayfa numarası).
+    pdf_min_page_chars_for_index: int = Field(default=25, ge=0)
+
+    # -------------------------------------------------------------- parçalama
+    chunk_size: int = Field(default=900, ge=200)
+    chunk_overlap: int = Field(default=180, ge=0)
+
+    # ------------------------------------------------------------ ChromaDB
+    chroma_collection: str = "course_chunks"
+
+    # ---------------------------------------------- getirim (hybrid search)
+    retrieval_vector_k: int = Field(default=24, ge=1)
+    retrieval_bm25_k: int = Field(default=24, ge=1)
+    retrieval_top_k: int = Field(default=6, ge=1)
+    rrf_k: int = Field(default=60, ge=1)
+    chat_max_context_chars: int = Field(default=8000, ge=1000)
+    chat_history_messages: int = Field(default=6, ge=0)
+
+    # ---------------------------------------------- not üretimi (map-reduce)
+    note_map_input_chars: int = Field(default=3200, ge=500)
+    note_reduce_input_chars: int = Field(default=6000, ge=1000)
+    note_single_pass_chars: int = Field(default=9000, ge=1000)
+    note_max_map_units: int = Field(default=80, ge=1)
+
+    # -------------------------------------------------------- dışa aktarma
+    export_font_path: str | None = None
+
+    # ------------------------------------------------------------ doğrulama
+    @model_validator(mode="after")
+    def _check_consistency(self) -> Settings:
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError("APP_CHUNK_OVERLAP, APP_CHUNK_SIZE değerinden küçük olmalıdır")
+        if not self.api_prefix.startswith("/"):
+            raise ValueError("APP_API_PREFIX '/' ile başlamalıdır")
+        return self
+
+    # ------------------------------------------------------------ türetilmiş
+    @property
+    def ollama_url(self) -> str:
+        return self.ollama_base_url.rstrip("/")
+
+    @property
+    def upload_dir(self) -> Path:
+        return self.data_dir / "uploads"
+
+    @property
+    def chroma_dir(self) -> Path:
+        return self.data_dir / "chroma"
+
+    @property
+    def bm25_dir(self) -> Path:
+        return self.data_dir / "bm25"
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "app.db"
+
+    @property
+    def sqlite_url(self) -> str:
+        return f"sqlite+aiosqlite:///{self.db_path}"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        origins = [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+        return origins or ["*"]
+
+    def ensure_dirs(self) -> None:
+        """Çalışma zamanı klasörlerini oluşturur (idempotent)."""
+        for path in (self.data_dir, self.upload_dir, self.chroma_dir, self.bm25_dir):
+            path.mkdir(parents=True, exist_ok=True)
+
+    def summary(self) -> dict[str, object]:
+        """/health yanıtında gösterilen özet (sır içermez)."""
+        return {
+            "llm_model": self.llm_model,
+            "llm_num_ctx": self.llm_num_ctx,
+            "embedding_model": self.embedding_model,
+            "embedding_dim": self.embedding_dim,
+            "chunk_size": self.chunk_size,
+            "chunk_overlap": self.chunk_overlap,
+            "retrieval_top_k": self.retrieval_top_k,
+            "ocr_enabled": self.ocr_enabled,
+            "data_dir": str(self.data_dir),
+            "offline_only": True,
+        }
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Süreç içinde tek örnek (testlerde ``reset_settings_cache`` ile temizlenir)."""
+    return Settings()
+
+
+def reset_settings_cache() -> None:
+    """Testlerde ortam değişkenleri değiştikten sonra çağrılır."""
+    get_settings.cache_clear()

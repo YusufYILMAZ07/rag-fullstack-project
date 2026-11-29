@@ -1,0 +1,246 @@
+"""LLM istem şablonları — Türkçe, kaynak atıfı zorunlu, uydurma engelli."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from ..core.enums import NoteFocus, NoteFormat
+
+#: Bağlamda bilgi yoksa LLM'in aynen kullanması gereken cümle.
+NO_ANSWER_TEXT = "Bu bilgi yüklediğin materyallerde bulunamadı."
+
+QA_SYSTEM_PROMPT = """Sen "Ders Asistanı" adlı bir çalışma asistanısın.
+Görevin, öğrencinin yüklediği PDF ders materyallerine dayanarak soruları yanıtlamak.
+
+KESİN KURALLAR
+1. Yalnızca sana verilen BAĞLAM metnini kullan. Bağlam dışındaki bilgileri, genel kültürü,
+   kendi tahminlerini veya internet bilgisini KULLANMA.
+2. Kullandığın her bilgi için kaynak göster: [DosyaAdı.pdf, s. 12] biçiminde,
+   ilgili cümlenin sonunda.
+3. Bağlamda cevap yoksa veya yetersizse aynen şunu yaz:
+   "Bu bilgi yüklediğin materyallerde bulunamadı."
+   Ardından hangi bilginin eksik olduğunu tek cümleyle açıkla. Tahmin yürütme, örnek uydurma.
+4. Bağlamdaki bilgiler çelişiyorsa bunu belirt ve iki kaynağı da göster.
+5. Türkçe yaz, Markdown kullan. Matematiksel ifadeleri LaTeX ile yaz ($...$ veya $$...$$).
+6. Kısa ve yoğun ol: gereksiz giriş/kapanış cümlesi yok; gerektiğinde madde işaretleri kullan.
+7. Sayfa numaralarını yalnızca bağlamda verilenlerden al; asla uydurma sayfa numarası yazma.
+"""
+
+
+def format_context(entries: Sequence[Mapping[str, object]]) -> str:
+    """Getirilen parçaları numaralı, kaynak etiketli bağlam bloğuna çevirir."""
+    blocks: list[str] = []
+    for index, entry in enumerate(entries, start=1):
+        file_name = str(entry.get("file_name") or "belge.pdf")
+        page = int(entry.get("page_number") or 0)
+        text = str(entry.get("text") or "").strip()
+        location = f"{file_name}, s. {page}" if page else file_name
+        blocks.append(f"[{index}] Kaynak: {location}\n{text}")
+    return "\n\n".join(blocks)
+
+
+def build_qa_messages(
+    question: str,
+    context: str,
+    history: Sequence[tuple[str, str]] | None = None,
+) -> list[dict[str, str]]:
+    """Soru-cevap için sohbet mesajlarını üretir (geçmiş isteğe bağlı)."""
+    messages: list[dict[str, str]] = [{"role": "system", "content": QA_SYSTEM_PROMPT}]
+    for role, content in history or ():
+        text = (content or "").strip()
+        if role in {"user", "assistant"} and text:
+            messages.append({"role": role, "content": text})
+    messages.append(
+        {
+            "role": "user",
+            "content": f"BAĞLAM:\n{context.strip()}\n\nSORU: {question.strip()}",
+        }
+    )
+    return messages
+
+
+NOTE_FORMAT_RULES: dict[NoteFormat, str] = {
+    NoteFormat.CORNELL: (
+        "Cornell notu düzeni: her ana konu için `## Konu`; hemen altında `### Notlar`, "
+        "`### Anahtar Sorular` ve `### Özet` alt başlıkları. Notlar madde işaretli olsun, "
+        "her bölümün sonunda 3-5 anahtar soru üret."
+    ),
+    NoteFormat.QUICK_SUMMARY: (
+        "Sınav öncesi hızlı özet: en fazla 2 sayfa. Kısa madde işaretleri, kalın terimler, "
+        "tanım → formül → örnek sırası. Tekrarları ve gereksiz ayrıntıları at; yalnızca "
+        "sınavda işe yarayacak bilgileri tut."
+    ),
+    NoteFormat.DETAILED: (
+        "Detaylı konu anlatımı: her konu için tanım, sezgi/amaç, adım adım açıklama, çözümlü "
+        "örnek, formüller ve yaygın hatalar. Başlık hiyerarşisi kullan, konular arasında "
+        "geçiş cümleleriyle bağ kur."
+    ),
+}
+
+NOTE_FOCUS_RULES: dict[NoteFocus, str] = {
+    NoteFocus.CONCEPTS: (
+        "Temel kavramlara, tanımlara ve kavramlar arasındaki ilişkilere odaklan."
+    ),
+    NoteFocus.FORMULAS: (
+        "Formüllere, sembollerin anlamına, birimlere, uygulama koşullarına ve türetme "
+        "adımlarına odaklan."
+    ),
+    NoteFocus.EXAM: (
+        "Sınavda çıkabilecek noktalara, tipik soru kalıplarına, kısa çözüm stratejilerine "
+        "ve tuzaklara odaklan."
+    ),
+}
+
+NOTE_MAP_SYSTEM_PROMPT = """Sen akademik metinleri özetleyen bir öğretim asistanısın. Sana verilen
+METİN PARÇASI'ndaki bilgileri, sonra tek bir ders notunda birleştirilecek biçimde özetle.
+
+KURALLAR
+1. Yalnızca metin parçasındaki bilgileri kullan; dış bilgi ekleme.
+2. Her maddede sayfa referansı ver: (DosyaAdı.pdf, s. 12).
+3. Tanım, teorem, formül, çözümlü örnek ve uyarıları koru; tekrar ve süsleme yapma.
+4. Türkçe, madde işaretli, en fazla 12 madde. Formülleri LaTeX ile yaz.
+5. Parça anlamsız veya boşsa yalnızca "İÇERİK YOK" yaz.
+"""
+
+NOTE_REDUCE_SYSTEM_PROMPT = """Sen ders notlarını birleştiren bir editörsün. Aynı ders materyalinin
+farklı bölümlerinden çıkarılmış notları tek, tutarlı bir taslağa dönüştür.
+
+KURALLAR
+1. Tekrarları birleştir; çelişki varsa "Çelişki:" etiketiyle belirt.
+2. Sayfa referanslarını koru; yeni sayfa numarası uydurma.
+3. Konu bütünlüğünü koru: ilgili maddeleri aynı başlık altında topla.
+4. Yalnızca verilen notlardaki bilgileri kullan, ek bilgi üretme.
+5. Türkçe ve madde işaretli yaz.
+"""
+
+NOTE_FINAL_SYSTEM_PROMPT = """Sen deneyimli bir üniversite öğretim görevlisisin.
+Sana verilen birleştirilmiş taslaktan, öğrencinin istediği biçim ve odakta eksiksiz bir
+Markdown ders notu üretirsin.
+
+KESİN KURALLAR
+1. Yalnızca taslaktaki bilgileri kullan; kaynakta olmayan bilgi, örnek veya sayfa numarası ekleme.
+2. Kaynak referanslarını [DosyaAdı.pdf, s. 12] biçiminde koru.
+3. İlk satır `# <Başlık>` olacak şekilde tek bir Markdown başlığıyla başla.
+4. Formülleri LaTeX ile yaz ($...$ veya $$...$$); tabloları Markdown tablosu olarak ver.
+5. "## Kaynaklar" bölümü EKLEME (sistem otomatik ekler).
+6. Türkçe, açık ve öğrenci dostu bir dil kullan.
+"""
+
+
+def build_map_messages(
+    *,
+    text: str,
+    label: str,
+    note_format: NoteFormat,
+    focus: NoteFocus,
+) -> list[dict[str, str]]:
+    """Tek bir metin birimini özetleyen (map) mesajlar."""
+    user = f"""BÖLÜM: {label}
+BİÇİM: {NOTE_FORMAT_RULES[note_format]}
+ODAK: {NOTE_FOCUS_RULES[focus]}
+
+METİN PARÇASI:
+{text.strip()}
+"""
+    return [
+        {"role": "system", "content": NOTE_MAP_SYSTEM_PROMPT},
+        {"role": "user", "content": user},
+    ]
+
+
+def build_reduce_messages(*, notes: str, label: str) -> list[dict[str, str]]:
+    """Ara özetleri birleştiren (reduce) mesajlar."""
+    user = f"""Aşağıdaki notlar "{label}" bölümüne aittir.
+
+NOTLAR:
+{notes.strip()}
+"""
+    return [
+        {"role": "system", "content": NOTE_REDUCE_SYSTEM_PROMPT},
+        {"role": "user", "content": user},
+    ]
+
+
+def build_final_note_messages(
+    *,
+    source: str,
+    note_format: NoteFormat,
+    focus: NoteFocus,
+    course_name: str,
+    title: str,
+) -> list[dict[str, str]]:
+    """Nihai Markdown ders notunu üreten mesajlar."""
+    user = f"""DERS: {course_name}
+BAŞLIK: {title}
+BİÇİM: {NOTE_FORMAT_RULES[note_format]}
+ODAK: {NOTE_FOCUS_RULES[focus]}
+
+Aşağıdaki birleştirilmiş taslaktan eksiksiz bir Markdown ders notu üret.
+
+TASLAK:
+{source.strip()}
+"""
+    return [
+        {"role": "system", "content": NOTE_FINAL_SYSTEM_PROMPT},
+        {"role": "user", "content": user},
+    ]
+
+
+FLASHCARD_SYSTEM_PROMPT = """Sen bir öğrenme bilimi uzmanısın. Verilen ders notundan, aralıklı
+tekrar için kısa ve net flashcard'lar üretirsin.
+
+Yalnızca geçerli JSON döndür, başka metin yazma:
+{"cards": [{"front": "...", "back": "...", "source": "DosyaAdı.pdf, s. 12"}]}
+
+KURALLAR
+1. Her kart tek bir kavramı sınar; "front" kısa bir soru veya eksik bırakılmış ifade olmalı.
+2. "back" 1-3 cümlelik doğru cevap olmalı; kaynakta olmayan bilgi ekleme.
+3. Formülleri LaTeX ile yaz; Türkçe kullan.
+4. Kaynak referansı verilen sayfalardan alınır, uydurma.
+5. Tam olarak istenen sayıda kart üret.
+"""
+
+QUIZ_SYSTEM_PROMPT = """Sen sınav hazırlayan bir öğretmensin. Verilen ders notundan çoktan seçmeli
+sorular üretirsin.
+
+Yalnızca geçerli JSON döndür, başka metin yazma:
+{"questions": [{"question": "...", "options": ["...", "...", "...", "..."],
+  "answer_index": 0, "explanation": "...", "source": "DosyaAdı.pdf, s. 12"}]}
+
+KURALLAR
+1. Her soru tam 4 seçenekli olmalı; yalnızca bir doğru cevap bulunmalı.
+2. Çeldiriciler makul ve konuyla ilgili olmalı, "hepsi"/"hiçbiri" gibi kaçamaklar kullanılmamalı.
+3. "answer_index" doğru seçeneğin 0 tabanlı indeksidir.
+4. "explanation" doğru cevabı 1-2 cümleyle gerekçelendirir; kaynak referansı verir.
+5. Türkçe yaz; formülleri LaTeX ile ver; tam olarak istenen sayıda soru üret.
+"""
+
+
+def build_study_messages(
+    *,
+    text: str,
+    card_count: int,
+    question_count: int,
+    course_name: str,
+) -> list[dict[str, str]]:
+    """Flashcard + mini quiz üretimi için tek istekte iki bölümlü JSON istemi."""
+    schema = '{"cards": [...], "questions": [...]}'
+    user = f"""DERS: {course_name}
+KAYNAK NOT:
+{text.strip()}
+
+GÖREV
+- {card_count} adet flashcard üret ("cards" dizisi).
+- {question_count} adet 4 şıklı mini quiz sorusu üret ("questions" dizisi).
+- Yanıtı şu JSON şemasıyla ver: {schema}
+"""
+    system = (
+        FLASHCARD_SYSTEM_PROMPT
+        + "\nAyrıca quiz üretiyorsan QUIZ kurallarına uy:\n"
+        + QUIZ_SYSTEM_PROMPT
+        + "\nTek bir JSON nesnesi döndür: {\"cards\": [...], \"questions\": [...]}."
+    )
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]

@@ -1,0 +1,42 @@
+# ---------------- Python ----------------
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# ---------------- Uygulama verisi (offline runtime) ----------------
+# SQLite, ChromaDB, BM25 indeksleri, yüklenen PDF'ler burada tutulur.
+data/
+backend/data/
+backend/app/assets/fonts/*.ttf
+!backend/app/assets/fonts/.gitkeep
+
+# ---------------- Geçici dosyalar ----------------
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# ---------------- Editörler ----------------
+.idea/
+.vscode/
+*.swp
+
+# ---------------- Flutter (Adım 3) ----------------
+frontend/.dart_tool/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+frontend/build/
+frontend/ios/Pods/
+frontend/macos/Pods/
