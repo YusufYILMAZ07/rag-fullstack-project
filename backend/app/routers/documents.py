@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import json
 import logging
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
@@ -27,7 +26,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import get_settings
 from ..core.enums import DocumentStatus
-from ..core.errors import AppError, ConflictError, NotFoundError, ValidationAppError
+from ..core.errors import (
+    AppError,
+    ConflictError,
+    NotFoundError,
+    PayloadTooLargeError,
+    ValidationAppError,
+)
+from ..core.sse import event_stream_response
 from ..core.utils import safe_filename
 from ..db.models import Course, Document
 from ..db.session import get_session, get_session_factory
@@ -40,7 +46,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["documents"])
 
-_SSE_HEARTBEAT_SECONDS = 15.0
+_READ_CHUNK_BYTES = 1024 * 1024
 _TERMINAL_STATUSES = frozenset({DocumentStatus.READY.value, DocumentStatus.FAILED.value})
 _STAGE_STATUS: dict[str, DocumentStatus] = {
     "stored": DocumentStatus.PENDING,
@@ -52,9 +58,28 @@ _STAGE_STATUS: dict[str, DocumentStatus] = {
 }
 
 
-def _sse_line(payload: dict[str, Any]) -> str:
-    """SSE çerçevesi: tek ``data:`` satırı + boş satır (README sözleşmesi)."""
-    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+async def _read_upload_limited(
+    upload: UploadFile, *, limit_bytes: int, limit_mb: int
+) -> bytes:
+    """PDF'i 1 MB'lık parçalarla okur; boyut sınırı aşıldığı anda 413 fırlatır.
+
+    Tüm gövdeyi RAM'e almadan sınırı kontrol ettiği için 50 MB'lık bir dosyanın
+    bile yalnızca sınırı aşan kısmı okunur, geri kalanı hiç indirilmez.
+    """
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(_READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit_bytes:
+            raise PayloadTooLargeError(
+                f"PDF boyutu {limit_mb} MB sınırını aşıyor.",
+                details={"limit_bytes": limit_bytes, "read_bytes": total},
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _event_from_document(document: Document) -> dict[str, Any]:
@@ -160,11 +185,15 @@ async def upload_documents(
         raise ValidationAppError("Tek istekte en fazla 20 PDF yüklenebilir.")
 
     # 1) Tüm dosyaları doğrula; hiçbiri yazılmadan önce hata verirsek kısmi yükleme olmaz.
+    settings = get_settings()
+    limit_bytes = settings.pdf_max_mb * 1024 * 1024
     prepared: list[tuple[str, str, bytes]] = []
     seen_hashes: set[str] = set()
     for upload in files:
-        data = await upload.read()
         file_name = safe_filename(upload.filename or "belge.pdf")
+        data = await _read_upload_limited(
+            upload, limit_bytes=limit_bytes, limit_mb=settings.pdf_max_mb
+        )
         ingest.validate_upload(file_name, data)
         digest = await asyncio.to_thread(hashlib.sha256(data).hexdigest)
         if digest in seen_hashes:
@@ -180,7 +209,7 @@ async def upload_documents(
         await ingest.reject_duplicate(session, course_id, digest, file_name)
 
     # 3) Kayıtları aç ve indekslemeyi arka plana bırak.
-    upload_dir = get_settings().upload_dir / course_id
+    upload_dir = settings.upload_dir / course_id
     accepted: list[DocumentRead] = []
     for file_name, digest, data in prepared:
         document = Document(
@@ -247,34 +276,23 @@ async def document_status(
     """Belge hazır/hata ise tek olayla biter; değilse ilerleme akışını açar."""
     document = await _get_document(session, document_id)
     snapshot_event = _event_from_document(document)
+    snapshot_status = snapshot_event["data"]["status"]
 
-    async def event_stream() -> AsyncIterator[str]:
+    async def events() -> AsyncIterator[dict[str, Any]]:
         async with hub.subscribe(document_id) as queue:
             if queue.empty():
                 # Sunucu yeni açıldı ya da olay üretilmedi: kalıcı durumu bildir.
-                yield _sse_line(snapshot_event)
-                if snapshot_event["data"]["status"] in _TERMINAL_STATUSES:
+                yield snapshot_event
+                if snapshot_status in _TERMINAL_STATUSES:
                     return
             while True:
-                if await request.is_disconnected():
-                    return
-                try:
-                    payload = await asyncio.wait_for(
-                        queue.get(), timeout=_SSE_HEARTBEAT_SECONDS
-                    )
-                except TimeoutError:
-                    yield ": keep-alive\n\n"
-                    continue
+                payload = await queue.get()
                 event = _event_from_progress(document_id, payload)
-                yield _sse_line(event)
+                yield event
                 if event["data"]["status"] in _TERMINAL_STATUSES:
                     return
 
-    return StreamingResponse(
-        event_stream(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+    return event_stream_response(events(), request=request)
 
 
 @router.delete(

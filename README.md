@@ -4,8 +4,9 @@
 > PDF içeriğiyle **kaynak atıflı soru-cevap** yapan ve **internet bağlantısı olmadan**
 > çalışan bir bitirme projesi.
 
-**Durum:** Adım 1/4 tamamlandı — backend çekirdeği, PDF/OCR hattı ve RAG motoru.
-Sırada: Adım 2 (FastAPI uçları + SSE), Adım 3 (Flutter + drift), Adım 4 (RAG benchmark).
+**Durum:** Adım 2/4 tamamlandı — backend çekirdeği, PDF/OCR + RAG motoru ve
+`/api` uçlarının tamamı (ders, belge, not, sohbet, çalışma) hazır.
+Sırada: Adım 3 (Flutter + drift), Adım 4 (RAG benchmark).
 
 ---
 
@@ -18,8 +19,8 @@ Sırada: Adım 2 (FastAPI uçları + SSE), Adım 3 (Flutter + drift), Adım 4 (R
 | 12.000 karakterlik sabit bağlam (uzun PDF'lerin çoğu atlanıyor) | **Map-Reduce** not üretimi: bölüm bazlı özet → hiyerarşik birleştirme; bağlam sınırı yok |
 | Yalnızca `PyPDFLoader` (taranmış/tablolu PDF'lerde boş çıktı) | **PyMuPDF** sayfa/tablo farkındalıklı çıkarım + taranmış sayfalarda **yerel RapidOCR** fallback |
 | Monolitik `main.py`, import'ta ağır model yükleme, async içinde senkron I/O | Katmanlı mimari; `lifespan` + **tembel** model yükleme; tüm CPU işleri `asyncio.to_thread`, Chroma çağrıları kilitli thread'de |
-| Sürümsüz `requirements.txt`, hash kontrolü yok, silme/güncelleme ucu yok | **Tam sabitlenmiş** sürümler, **SHA-256** ile mükerrer engelleme, belge/ders silme servisleri (uçlar Adım 2) |
-| Frontend'de RAG ekranı, streaming ve offline önbellek yok | SSE olay sözleşmesi (`meta`/`citations`/`token`/`done`) + Flutter `drift` (Adım 2–3) |
+| Sürümsüz `requirements.txt`, hash kontrolü yok, silme/güncelleme ucu yok | **Tam sabitlenmiş** sürümler, **SHA-256** ile mükerrer engelleme, belge/ders silme uçları (Chroma + BM25 + PDF + SQLite temizliği) |
+| Frontend'de RAG ekranı, streaming ve offline önbellek yok | SSE olay sözleşmesi (`meta`/`citations`/`token`/`done`) + Flutter `drift` (Adım 3) |
 
 **Ek olarak:** hibrit getirim (vektör + BM25, Reciprocal Rank Fusion), kaynak atıflı yanıt
 zorunluluğu, `[DosyaAdı.pdf, s. 12]` biçimli deterministik kaynak listesi, SM-2 aralıklı tekrar
@@ -35,8 +36,8 @@ ve JSON doğrulamalı flashcard/quiz üretimi.
 └───────────────────────────────────┬─────────────────────────────────────────┘
                                     │ HTTP + SSE
 ┌───────────────────────────────────▼─────────────────────────────────────────┐
-│                        FastAPI backend (Adım 1 ✅)                          │
-│  routers/  → ince HTTP katmanı (Adım 2: courses, documents, notes, chat)    │
+│                        FastAPI backend (Adım 1–2 ✅)                        │
+│  routers/  → ince HTTP katmanı (courses, documents, notes, chat, study)     │
 │  services/ → PDF+OCR, ingest, not (map-reduce), çalışma seti, dışa aktarma  │
 │  rag/      → chunking · embeddings · Chroma · BM25 · hybrid retriever · QA   │
 │  db/       → SQLite (SQLAlchemy 2 async + aiosqlite), WAL, FK cascade        │
@@ -82,11 +83,11 @@ offline-ders-notu/
 │   │   │                            # retriever (RRF), prompts, qa
 │   │   ├── services/                # pdf, ocr, text, ingest, llm, ollama,
 │   │   │                            # note (map-reduce), study, srs, export, health
-│   │   ├── routers/                 # Adım 1: health (Adım 2: courses/documents/…)
+│   │   ├── routers/                 # health + courses/documents/notes/chat/study
 │   │   └── assets/fonts/            # PDF export için DejaVuSans (setup indirir)
 │   ├── scripts/
 │   │   └── smoke_offline.py         # uçtan uca duman testi (PDF → RAG → export)
-│   └── tests/                       # 9 test dosyası, 45 test (~1,4 sn)
+│   └── tests/                       # 15 test dosyası, 92 test (~4 sn)
 ├── frontend/                        # Flutter istemcisi (Adım 3); .env → API_BASE_URL
 └── data/                            # git dışı: app.db, chroma/, bm25/, uploads/
 ```
@@ -147,7 +148,7 @@ Kurulumdan sonra **internet bağlantısı kapatılabilir**; uygulama yalnızca
 
 ## 5. API sözleşmesi
 
-### Adım 1'de hazır
+### Çekirdek uçlar (Adım 1)
 
 | Yöntem | Yol | Açıklama |
 |---|---|---|
@@ -177,40 +178,58 @@ Kurulumdan sonra **internet bağlantısı kapatılabilir**; uygulama yalnızca
 }
 ```
 
-### Ders ve belge uçları (Adım 2 — hazır)
+### `/api` uçları (Adım 2 — hazır)
 
-| Yöntem | Yol | Kullanacağı servis |
+| Yöntem | Yol | Kullandığı servis / not |
 |---|---|---|
 | `GET/POST` | `/api/courses` | SQLAlchemy modelleri (belge/not/parça sayılarıyla) |
-| `GET/PATCH/DELETE` | `/api/courses/{id}` | `IngestService.purge_course` (vektör + BM25 + PDF + SQLite) |
-| `GET/POST` | `/api/courses/{id}/documents` | `IngestService.ingest` (çoklu PDF, SHA-256 hash kontrolü) |
+| `GET/PATCH/DELETE` | `/api/courses/{id}` | `IngestService.purge_course` (vektör + BM25 + PDF + SQLite); `PATCH` `description: null` ile alanı temizler |
+| `GET/POST` | `/api/courses/{id}/documents` | `IngestService.ingest` (çoklu PDF, SHA-256 hash kontrolü, 202 + arka plan) |
 | `GET/DELETE` | `/api/documents/{id}` | `DocumentRead` + `IngestService.delete_document` |
 | `GET` | `/api/documents/{id}/status` | İndeksleme ilerlemesi (**SSE**, `event: progress`) |
+| `POST` | `/api/notes` | `NoteService.generate` + `Note` kaydı (`save=false` ile kaydetmez) |
+| `POST` | `/api/notes/stream` | Aynı üretim (**SSE**: `stage` → `token` → `done`) |
+| `GET` | `/api/notes?course_id=` | Not özetleri (yeni → eski) |
+| `GET/DELETE` | `/api/notes/{id}` | Tek not / silme |
+| `GET` | `/api/notes/{id}/export?format=md\|pdf` | `ExportService.to_markdown/to_pdf`, `Content-Disposition: attachment` |
+| `POST` | `/api/chat/ask` | `QaService.answer` (atıflı yanıt; `stream=true` ise SSE döner) |
+| `POST` | `/api/chat/ask/stream` | `QaService.stream_answer` → **SSE** |
+| `GET/DELETE` | `/api/courses/{id}/chat/history` | Oturum bazlı sohbet geçmişi / temizleme |
+| `POST` | `/api/study/generate` | `StudyService.generate` (not veya ders içeriğinden kart + quiz) |
+| `GET` | `/api/study/due?course_id=` | Zamanı gelen kartlar (SM-2) |
+| `GET` | `/api/courses/{id}/flashcards` | Dersin tüm kartları |
+| `POST` | `/api/flashcards/{id}/review` | `srs.review` (SM-2 kalite 0–5) |
 
-> Yükleme `202 Accepted` döner; indeksleme arka planda sürer ve ilerleme SSE ile
-> bildirilir. Sonraki adımda notlar, sohbet ve çalışma uçları eklenecek:
+> PDF yükleme `202 Accepted` döner; dosya 1 MB'lık parçalarla okunur ve
+> `APP_PDF_MAX_MB` aşılırsa istek **413** ile kesilir. İndeksleme arka planda
+> sürer, ilerleme SSE ile bildirilir.
 
-| Yöntem | Yol | Kullanacağı servis |
-|---|---|---|
-| `POST` | `/api/notes` | `NoteService.generate` + `Note` kaydı |
-| `GET` | `/api/notes/{id}/export?format=md|pdf` | `ExportService.to_markdown/to_pdf` |
-| `POST` | `/api/ask` | `QaService.answer` (atıflı yanıt) |
-| `GET` | `/api/ask/stream` | `QaService.stream_answer` → **SSE** |
-| `POST` | `/api/study/generate` | `StudyService.generate` |
-| `POST` | `/api/flashcards/{id}/review` | `srs.review` (SM-2) |
+### SSE olay sözleşmesi (uygulandı)
 
-### SSE olay sözleşmesi (Adım 2'de uygulanacak)
+Tüm akış uçları aynı çerçeveyi kullanır (`backend/app/core/sse.py`): her olay
+`event: <ad>` + tek satır JSON `data:` ve ardından boş satır; 15 sn veri
+gelmezse `: ping` keep-alive satırı gönderilir.
 
 ```
-data: {"event":"meta","data":{"model":"qwen2.5:3b","retrieved_chunks":6}}
-data: {"event":"citations","data":{"citations":[{"label":"[Ders.pdf, s. 12]", ...}]}}
-data: {"event":"token","data":{"text":"Türev, "}}
-data: {"event":"token","data":{"text":"fonksiyonun ..."}}
-data: {"event":"done","data":{"latency_ms":4210,"model":"qwen2.5:3b","citations":[...]}}
+event: meta
+data: {"model":"qwen2.5:3b","retrieved_chunks":6,"session_id":"a1b2…"}
+
+event: citations
+data: {"citations":[{"label":"[Ders.pdf, s. 12]","file_name":"Ders.pdf","page_number":12}]}
+
+event: token
+data: {"text":"Türev, "}
+
+event: token
+data: {"text":"fonksiyonun ..."}
+
+event: done
+data: {"latency_ms":4210,"model":"qwen2.5:3b","session_id":"a1b2…","grounded":true}
 ```
 
-Hata durumunda `{"event":"error","data":{"message":"..."}}` gönderilir; istemci
-akışı kapatmadan kullanıcıya gösterir.
+Hata durumunda `event: error` + `{"message":"..."}` gönderilir; istemci akışı
+kapatmadan kullanıcıya gösterir. Not üretimi akışında ek olarak
+`event: stage` + `{"stage":"mapping"|"reducing",...}` olayları yayınlanır.
 
 ---
 
@@ -242,26 +261,26 @@ Chroma'nın varsayılan ONNX modelini indirme girişimi olmaz. HTTP istemcisi
 bırakılır. OCR varsayılan olarak 150 DPI ve ilk 40 sayfayla sınırlıdır; PDF başına üst
 sınır 50 MB'tır. 8 GB cihazda takas baskısı oluşmaz.
 
-## 7. Yol haritası: Adım 2–4
+## 7. Yol haritası: Adım 2–4 (Adım 2 tamamlandı)
 
 **Adım 1 (tamamlandı).** PDF/OCR metin çıkarımı, sayfa bazlı parçalama, bge-m3 embedding,
 ChromaDB + BM25 hibrit getirimi, Map-Reduce not üretimi, dışa aktarma, `/health` uç noktası,
 45 otomatik test ve uçtan uca duman testi (`scripts/smoke_offline.py`).
 
-**Adım 2 — API katmanı.** `create_app()` altına `settings.api_prefix` ile şu router'lar bağlanır:
+**Adım 2 (tamamlandı).** `create_app()` altına `settings.api_prefix` (`/api`) ile
+şu router'lar bağlanır:
 
 | Router | Uç noktalar | Not |
 |---|---|---|
-| `courses` | `POST/GET/PATCH/DELETE /courses` | Ders bazlı izolasyon; silme üç katmanı temizler | ✅ |
-| `documents` | `POST/GET /courses/{id}/documents`, `GET/DELETE /documents/{id}`, `GET /documents/{id}/status` | SHA-256 mükerrer denetimi, SSE ilerleme | ✅ |
-| `notes` | `POST /notes`, `GET /notes`, `POST /notes/{id}/export` | Map-Reduce arka planda | ⏳ |
-| `chat` | `POST /chat/ask`, `POST /chat/ask/stream` | `/ask/stream` SSE | ⏳ |
-| `study` | `GET /study/due`, `POST /study/review` | SM-2 tekrar takvimi | ⏳ |
+| `courses` | `GET/POST /courses`, `GET/PATCH/DELETE /courses/{id}` | Ders bazlı izolasyon; silme üç katmanı temizler | ✅ |
+| `documents` | `GET/POST /courses/{id}/documents`, `GET/DELETE /documents/{id}`, `GET /documents/{id}/status` | SHA-256 mükerrer denetimi, parçalı okuma + 413, SSE ilerleme | ✅ |
+| `notes` | `POST /notes`, `POST /notes/stream`, `GET /notes`, `GET/DELETE /notes/{id}`, `GET /notes/{id}/export` | Map-Reduce üretim, SSE aşamaları, md/pdf indirme | ✅ |
+| `chat` | `POST /chat/ask`, `POST /chat/ask/stream`, `GET/DELETE /courses/{id}/chat/history` | Atıflı yanıt + SQLite geçmiş | ✅ |
+| `study` | `POST /study/generate`, `GET /study/due`, `GET /courses/{id}/flashcards`, `POST /flashcards/{id}/review` | JSON temizleme + 1 retry, SM-2 takvimi | ✅ |
 
-**Geriye dönük uyumluluk.** Repodaki mevcut Flutter istemcisi `/api/v1/upload-pdf`,
-`/api/v1/courses` ve `/api/v1/study-notes` yollarını çağırıyor. Adım 2'de yeni uçlar bu
-adlarla da sunulacak (ince bir uyumluluk katmanı), böylece arayüz değiştirilmeden çalışmaya
-devam eder; arayüz Adım 3'te yeni sözleşmeye taşınır.
+**Geriye dönük uyumluluk yok.** Eski prototipin `/api/v1/...` yolları için uyumluluk
+katmanı eklenmedi; Flutter istemcisi Adım 3'te doğrudan yeni `/api` sözleşmesine
+taşınacak, böylece iki ayrı sözleşme bakım yükü oluşmaz.
 
 **Adım 3 — Arayüz (Flutter + drift).** Masaüstü/mobil istemci: ders ve dosya yönetimi,
 PDF görüntüleyici (atıfa tıklayınca ilgili sayfaya gitme), not düzenleyici, kart çalışma
@@ -273,7 +292,7 @@ sayfa başına süre).
 
 ## 8. Test ve ölçüm planı
 
-**Otomatik testler (45 test, ~1,4 sn).**
+**Otomatik testler (92 test, ~4 sn).**
 
 ```bash
 cd backend
@@ -286,8 +305,10 @@ APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + y
 Kapsam: metin normalizasyonu, sayfa bazlı parçalama, Türkçe BM25 kök/stopword davranışı,
 RRF füzyonu, LLM JSON çıktısının ayrıştırılması (kod bloğu, kirli çıktı), SM-2 aralıkları,
 PDF çıkarımı ve OCR baypası, `ValidationAppError` eşlemesi, atıf normalizasyonu
-(`[1]` → `[Dosya.pdf, s. N]`), SSE akışında bölünen atıf işaretlerinin tamponlanması ve
-`/health` sözleşmesi.
+(`[1]` → `[Dosya.pdf, s. N]`), SSE akışında bölünen atıf işaretlerinin tamponlanması,
+`/health` sözleşmesi, Step 1 performans ayarları, ders/belge uçlarının silme ve mükerrer
+denetimi, not üretiminin SSE aşamaları + md/pdf dışa aktarma, sohbet atıfları ve geçmişi,
+SM-2 tekrar takvimi ile çalışma seti üretiminde bozuk JSON retry davranışı.
 
 **Getirim benchmark'ı (Adım 4'te eklenecek `tests/benchmarks/`).** 30–40 soruluk, elle
 etiketlenmiş Türkçe altın küme (soru + beklenen dosya/sayfa). Metrikler: Recall@5,

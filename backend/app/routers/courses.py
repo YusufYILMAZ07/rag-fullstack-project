@@ -154,7 +154,13 @@ async def update_course(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> CourseRead:
     course = await _get_course(session, course_id)
-    updates = payload.model_dump(exclude_unset=True, exclude_none=True)
+    updates = payload.model_dump(exclude_unset=True)
+    # ``exclude_none`` kullanılmaz: ``description: null`` alanı temizlemek için geçerlidir.
+    if "description" in updates and updates["description"] is None:
+        updates["description"] = ""
+    # Zorunlu alan ``name`` null olamaz; açıkça null gönderilirse yok sayılır.
+    if updates.get("name") is None:
+        updates.pop("name", None)
     for field, value in updates.items():
         setattr(course, field, value)
     if updates:

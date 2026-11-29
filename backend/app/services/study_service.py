@@ -2,7 +2,8 @@
 
 Modelin serbest metin döndürme riskine karşı iki katmanlı koruma vardır:
 ``extract_json_object`` ile gövde ayıklanır, ardından Pydantic şeması doğrular.
-Geçersiz kart/soru tek tek atılır; üretim tümden düşmez.
+Geçersiz kart/soru tek tek atılır; üretim tümden düşmez. JSON hiç çözümlenemezse
+aynı istem **bir kez** yeniden denenir (``_parse`` boş gövde döndürür).
 """
 
 from __future__ import annotations
@@ -162,17 +163,25 @@ class StudyService:
                 message=f"Pencere {index + 1}/{total}: kart ve sorular üretiliyor",
                 progress=(index + 1) / total,
             )
-            raw = await self._llm.chat(
-                build_study_messages(
-                    text=window,
-                    card_count=need_cards,
-                    question_count=need_questions,
-                    course_name=course_name,
-                ),
-                temperature=0.2,
-                format="json",
+            messages = build_study_messages(
+                text=window,
+                card_count=need_cards,
+                question_count=need_questions,
+                course_name=course_name,
             )
-            payload = self._parse(raw)
+            payload = self._parse(
+                await self._llm.chat(messages, temperature=0.2, format="json")
+            )
+            if not payload.cards and not payload.questions:
+                # Bozuk/boş JSON: temizleme başarısız olduysa **bir kez** yeniden dene.
+                logger.warning(
+                    "Pencere %d/%d için geçerli JSON alınamadı; 1 kez yeniden deneniyor",
+                    index + 1,
+                    total,
+                )
+                payload = self._parse(
+                    await self._llm.chat(messages, temperature=0.2, format="json")
+                )
             cards.extend(
                 StudyCard(front=item.front.strip(), back=item.back.strip(), source=item.source)
                 for item in payload.cards

@@ -2,13 +2,21 @@
 
 Tüm testler geçici bir ``APP_DATA_DIR`` kullanır; gerçek ``data/`` klasörüne
 (SQLite/Chroma) dokunulmaz. OCR testlerde kapalıdır (hızlı ve deterministik).
+
+``make_api`` fabrikası, router testlerinde servisleri (Ollama/Chroma/PDF hattı
+yerine) sahte nesnelerle değiştirmeyi sağlar; ``parse_sse`` SSE gövdesini
+``(event, data)`` çiftlerine ayırır.
 """
 
 from __future__ import annotations
 
+import contextlib
+import json
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -41,6 +49,7 @@ class FakeVectorStore:
     def __init__(self) -> None:
         self.deleted: list[str] = []
         self.course_chunks = 0
+        self.records: list[Any] = []
 
     async def delete_course(self, course_id: str) -> int:
         self.deleted.append(course_id)
@@ -49,6 +58,10 @@ class FakeVectorStore:
     async def delete_document(self, document_id: str) -> int:
         self.deleted.append(document_id)
         return 0
+
+    async def fetch_all(self, *, where: dict[str, Any] | None = None) -> list[Any]:
+        """Ders içeriği (not olmadan çalışma seti üretimi) için sahte parçalar."""
+        return list(self.records)
 
 
 class FakeBm25Store:
@@ -61,21 +74,21 @@ class FakeBm25Store:
         self.invalidated.append(course_id)
 
 
-@pytest.fixture()
-def api(settings, monkeypatch: pytest.MonkeyPatch):
-    """Sahte servislerle uygulamayı ayağa kaldırır.
+@contextlib.contextmanager
+def _api_client(settings, monkeypatch: pytest.MonkeyPatch, overrides=None):
+    """Sahte indeksleme servisleriyle bir TestClient açar.
 
     Arka plan indeksleme (``run_ingest``) PDF/embedding hattını atlayacak şekilde
     değiştirilir: belge ``ready`` olur ve SSE kanalına ``done`` olayı yayınlanır.
+    ``overrides`` ile ek ``Depends`` sağlayıcıları (not/sohbet/çalışma servisleri)
+    değiştirilebilir.
     """
-    from types import SimpleNamespace
-
     from fastapi.testclient import TestClient
 
     from app.core.enums import DocumentStatus
     from app.db.models import Document
     from app.db.session import get_session_factory
-    from app.deps import get_ingest_service, get_progress_hub, reset_services
+    from app.deps import get_ingest_service, get_progress_hub, get_vector_store, reset_services
     from app.main import create_app
     from app.routers import documents as documents_router
     from app.services.ingest_service import IngestService
@@ -109,6 +122,9 @@ def api(settings, monkeypatch: pytest.MonkeyPatch):
     app = create_app()
     app.dependency_overrides[get_ingest_service] = lambda: ingest
     app.dependency_overrides[get_progress_hub] = lambda: hub
+    app.dependency_overrides[get_vector_store] = lambda: vector_store
+    for dependency, provider in (overrides or {}).items():
+        app.dependency_overrides[dependency] = provider
     with TestClient(app) as client:
         yield SimpleNamespace(
             client=client,
@@ -119,3 +135,43 @@ def api(settings, monkeypatch: pytest.MonkeyPatch):
             hub=hub,
         )
     reset_services()
+
+
+@pytest.fixture()
+def api(settings, monkeypatch: pytest.MonkeyPatch):
+    """Sahte indeksleme servisleriyle uygulamayı ayağa kaldırır."""
+    with _api_client(settings, monkeypatch) as namespace:
+        yield namespace
+
+
+@pytest.fixture()
+def make_api(settings, monkeypatch: pytest.MonkeyPatch):
+    """``make_api({get_note_service: lambda: fake})`` ile özelleştirilmiş istemci."""
+    stack = contextlib.ExitStack()
+
+    def factory(overrides=None):
+        return stack.enter_context(_api_client(settings, monkeypatch, overrides))
+
+    yield factory
+    stack.close()
+
+
+@pytest.fixture()
+def parse_sse():
+    """SSE gövdesini ``(event, data)`` çiftlerine ayıran yardımcı."""
+
+    def _parse(text: str) -> list[tuple[str, dict[str, Any]]]:
+        events: list[tuple[str, dict[str, Any]]] = []
+        event: str | None = None
+        for line in text.splitlines():
+            if line.startswith(":"):
+                continue
+            if line.startswith("event: "):
+                event = line[len("event: ") :]
+            elif line.startswith("data: ") and event is not None:
+                events.append((event, json.loads(line[len("data: ") :])))
+                event = None
+        return events
+
+    return _parse
+

@@ -6,7 +6,6 @@ SSE çerçevesi ve silme temizliği doğrulanır.
 
 from __future__ import annotations
 
-import json
 from types import SimpleNamespace
 
 
@@ -91,7 +90,7 @@ def test_upload_unknown_course_returns_404(api: SimpleNamespace) -> None:
     assert response.status_code == 404
 
 
-def test_status_stream_replays_terminal_event(api: SimpleNamespace) -> None:
+def test_status_stream_replays_terminal_event(api: SimpleNamespace, parse_sse) -> None:
     course_id = _course(api)
     document = _upload(api, course_id, [("akis.pdf", _pdf("akis"))]).json()[0]
 
@@ -99,12 +98,28 @@ def test_status_stream_replays_terminal_event(api: SimpleNamespace) -> None:
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
-    lines = [line for line in response.text.splitlines() if line.startswith("data: ")]
-    assert lines, response.text
-    event = json.loads(lines[-1][len("data: ") :])
-    assert event["event"] == "progress"
-    assert event["data"]["status"] == "ready"
-    assert event["data"]["document_id"] == document["id"]
+    events = parse_sse(response.text)
+    assert events, response.text
+    name, payload = events[-1]
+    assert name == "progress"
+    assert payload["status"] == "ready"
+    assert payload["document_id"] == document["id"]
+
+
+def test_upload_rejects_oversized_pdf_while_reading(
+    api: SimpleNamespace, monkeypatch
+) -> None:
+    """1 MB'lık parçalarla okunurken sınır aşılınca 413 döner (tamamı RAM'e alınmaz)."""
+    course_id = _course(api)
+    monkeypatch.setattr(api.settings, "pdf_max_mb", 1)
+    oversized = b"%PDF-1.4\n%" + b"x" * (1024 * 1024 + 16)
+
+    response = _upload(api, course_id, [("buyuk.pdf", oversized)])
+
+    assert response.status_code == 413, response.text
+    error = response.json()["error"]
+    assert error["code"] == "payload_too_large"
+    assert error["details"]["limit_bytes"] == 1024 * 1024
 
 
 def test_status_stream_unknown_document_returns_404(api: SimpleNamespace) -> None:

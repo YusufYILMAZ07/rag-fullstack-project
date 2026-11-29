@@ -100,6 +100,18 @@ def test_course_delete_purges_vectors_files_and_rows(api: SimpleNamespace) -> No
     assert not folder.exists()
 
 
+def test_course_patch_clears_description_with_null(api: SimpleNamespace) -> None:
+    """``description: null`` gönderildiğinde alan boşaltılır (DB sütunu NOT NULL)."""
+    course = _create_course(api)
+    assert course["description"] == "Ders"
+
+    response = api.client.patch(f"/api/courses/{course['id']}", json={"description": None})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["description"] == ""
+    assert response.json()["name"] == course["name"]
+
+
 def test_unknown_course_paths_return_404(api: SimpleNamespace) -> None:
     assert api.client.get("/api/courses/yok").status_code == 404
     assert api.client.patch("/api/courses/yok", json={"name": "X"}).status_code == 404

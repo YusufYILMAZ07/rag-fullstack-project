@@ -21,9 +21,12 @@ from .core.errors import register_exception_handlers
 from .core.http import close_http_client
 from .core.logging import configure_logging
 from .db.session import dispose_db, init_db
+from .routers import chat as chat_router
 from .routers import courses as courses_router
 from .routers import documents as documents_router
 from .routers import health as health_router
+from .routers import notes as notes_router
+from .routers import study as study_router
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +90,9 @@ def create_app() -> FastAPI:
     application.include_router(health_router.router)
     application.include_router(courses_router.router, prefix=settings.api_prefix)
     application.include_router(documents_router.router, prefix=settings.api_prefix)
+    application.include_router(notes_router.router, prefix=settings.api_prefix)
+    application.include_router(chat_router.router, prefix=settings.api_prefix)
+    application.include_router(study_router.router, prefix=settings.api_prefix)
 
     @application.get("/", tags=["meta"], summary="Uygulama bilgisi")
     async def root() -> dict[str, object]:
@@ -97,7 +103,7 @@ def create_app() -> FastAPI:
             "docs": "/docs",
             "health": "/health",
             "api": settings.api_prefix,
-            "stage": "Adım 1/4 — çekirdek + PDF/OCR + RAG motoru",
+            "stage": "Adım 2/4 — API katmanı (ders, belge, not, sohbet, çalışma)",
         }
 
     return application
