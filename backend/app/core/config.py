@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     api_prefix: str = "/api"
     data_dir: Path = PROJECT_DIR / "data"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    #: Yerel istemciler (Flutter masaüstü/mobil, farklı portlar) için ek CORS kuralı.
+    #: Boş bırakılırsa yalnızca ``cors_origins`` listesi geçerli olur.
+    cors_origin_regex: str = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
 
     # ------------------------------------------------------ Ollama / yerel LLM
     ollama_base_url: str = "http://127.0.0.1:11434"
@@ -48,7 +51,8 @@ class Settings(BaseSettings):
     #: 8 GB bellekte aynı anda tek üretim güvenli sınırdır.
     llm_max_concurrency: int = Field(default=1, ge=1, le=8)
     llm_request_timeout: float = Field(default=600.0, gt=0)
-    llm_keep_alive: str = "15m"
+    #: 8 GB cihazda bellek baskısını önlemek için model kısa süre bellekte tutulur.
+    llm_keep_alive: str = "2m"
     llm_preload_on_start: bool = False
 
     # ------------------------------------------------------- yerel embedding
@@ -56,15 +60,17 @@ class Settings(BaseSettings):
     embedding_dim: int = Field(default=1024, ge=64)
     embedding_batch_size: int = Field(default=16, ge=1, le=128)
     embedding_timeout: float = Field(default=180.0, gt=0)
+    #: Embedding modeli her istekten sonra 30 sn içinde bellekten boşaltılır.
+    embed_keep_alive: str = "30s"
 
     # ------------------------------------------------------------- PDF / OCR
     ocr_enabled: bool = True
     #: Sayfada bundan az metin varsa sayfa "taranmış" kabul edilip OCR denenir.
     ocr_min_page_chars: int = Field(default=60, ge=0)
-    ocr_dpi: int = Field(default=250, ge=72, le=600)
-    #: 0 = sınırsız (güvenlik valfi).
-    ocr_max_pages: int = Field(default=0, ge=0)
-    pdf_max_mb: int = Field(default=200, ge=1)
+    ocr_dpi: int = Field(default=150, ge=72, le=600)
+    #: 0 = sınırsız (güvenlik valfi). Varsayılan: ilk 40 sayfa OCR'lanır.
+    ocr_max_pages: int = Field(default=40, ge=0)
+    pdf_max_mb: int = Field(default=50, ge=1)
     #: Sayfaların bu oranında tekrar eden satırlar (üstbilgi/altbilgi) temizlenir.
     pdf_repeat_line_threshold: float = Field(default=0.6, gt=0, le=1)
     #: İndekslemeye alınmayacak kadar kısa sayfalar (ör. sadece sayfa numarası).

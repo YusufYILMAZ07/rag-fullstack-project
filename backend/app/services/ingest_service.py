@@ -81,9 +81,15 @@ class IngestService:
         course_id: str,
         file_name: str,
         data: bytes,
+        document_id: str | None = None,
         on_progress: ProgressCallback | None = None,
     ) -> IndexReport:
-        """PDF'i indeksler ve rapor döndürür."""
+        """PDF'i indeksler ve rapor döndürür.
+
+        ``document_id`` verilirse router'ın önceden oluşturduğu ``pending`` kayıt
+        yeniden kullanılır; böylece istemci yükleme yanıtında belge kimliğini alıp
+        SSE ile ilerlemeyi izleyebilir. Verilmezse kayıt burada açılır.
+        """
         started = time.perf_counter()
         settings = self._settings
 
@@ -92,22 +98,32 @@ class IngestService:
             raise NotFoundError("Ders bulunamadı.")
 
         display_name = safe_filename(file_name)
-        self._validate_upload(display_name, data)
+        self.validate_upload(display_name, data)
 
         file_hash = await asyncio.to_thread(self._sha256, data)
-        await self._reject_duplicate(session, course_id, file_hash, display_name)
 
-        document = Document(
-            course_id=course_id,
-            file_name=display_name,
-            file_hash=file_hash,
-            status=DocumentStatus.INDEXING.value,
-        )
-        session.add(document)
-        await session.commit()
-        await session.refresh(document)
+        if document_id is None:
+            await self.reject_duplicate(session, course_id, file_hash, display_name)
+            document = Document(
+                course_id=course_id,
+                file_name=display_name,
+                file_hash=file_hash,
+                status=DocumentStatus.INDEXING.value,
+            )
+            session.add(document)
+            await session.commit()
+            await session.refresh(document)
+            document_id = document.id
+        else:
+            document = await session.get(Document, document_id)
+            if document is None or document.course_id != course_id:
+                raise NotFoundError("Belge bulunamadı.")
+            # Router kaydı pending olarak açtı ve mükerrer denetimini yaptı.
+            document.file_name = display_name
+            document.file_hash = file_hash
+            document.status = DocumentStatus.INDEXING.value
+            document.error_message = None
 
-        document_id = document.id
         stored_path = settings.upload_dir / course_id / f"{document_id}.pdf"
         document.stored_path = str(stored_path)
         await session.commit()
@@ -329,9 +345,10 @@ class IngestService:
         except Exception:  # pragma: no cover
             logger.warning("Belge durumu güncellenemedi", exc_info=True)
 
-    async def _reject_duplicate(
+    async def reject_duplicate(
         self, session: AsyncSession, course_id: str, file_hash: str, file_name: str
     ) -> None:
+        """Aynı hash'e sahip bir PDF varsa 409 verir (router yükleme öncesi çağırır)."""
         rows = (
             (await session.execute(select(Document).where(Document.file_hash == file_hash)))
             .scalars()
@@ -352,7 +369,8 @@ class IngestService:
                 },
             )
 
-    def _validate_upload(self, file_name: str, data: bytes) -> None:
+    def validate_upload(self, file_name: str, data: bytes) -> None:
+        """Boyut, uzantı ve PDF imzası denetimi (router ve servis ortak kullanır)."""
         if not data:
             raise ValidationAppError("Boş dosya yüklenemez.")
         if not file_name.lower().endswith(".pdf"):

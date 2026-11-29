@@ -18,6 +18,7 @@ from .services.export_service import ExportService
 from .services.ingest_service import IngestService
 from .services.llm_service import OllamaLlm
 from .services.note_service import NoteService
+from .services.progress_hub import ProgressHub
 from .services.study_service import StudyService
 
 
@@ -75,6 +76,12 @@ def get_export_service() -> ExportService:
     return ExportService(get_settings())
 
 
+@lru_cache(maxsize=1)
+def get_progress_hub() -> ProgressHub:
+    """İndeksleme ilerleme olaylarının süreç içi yayın kanalı (SSE)."""
+    return ProgressHub()
+
+
 _FACTORIES = (
     get_vector_store,
     get_embedder,
@@ -86,6 +93,7 @@ _FACTORIES = (
     get_study_service,
     get_ingest_service,
     get_export_service,
+    get_progress_hub,
 )
 
 

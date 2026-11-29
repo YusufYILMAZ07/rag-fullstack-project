@@ -1,0 +1,294 @@
+"""PDF belgesi uç noktaları.
+
+* ``POST /courses/{course_id}/documents`` — bir veya birden çok PDF yükler
+  (202 döner; indeksleme arka planda sürer)
+* ``GET /courses/{course_id}/documents`` — dersin belgeleri
+* ``GET /documents/{id}`` — belge ayrıntısı/durumu
+* ``GET /documents/{id}/status`` — indeksleme ilerlemesi (**SSE**)
+* ``DELETE /documents/{id}`` — belgeyi, vektörlerini ve PDF dosyasını siler
+
+Yükleme yanıtı beklemeden döner; istemci ``status`` akışıyla ilerlemeyi izler,
+koparsa ``GET /documents/{id}`` ile kalıcı durumu yeniden okur.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+from collections.abc import AsyncIterator
+from typing import Annotated, Any
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Request, UploadFile, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..core.config import get_settings
+from ..core.enums import DocumentStatus
+from ..core.errors import AppError, ConflictError, NotFoundError, ValidationAppError
+from ..core.utils import safe_filename
+from ..db.models import Course, Document
+from ..db.session import get_session, get_session_factory
+from ..deps import get_ingest_service, get_progress_hub
+from ..schemas.document import DocumentDeleteResult, DocumentProgress, DocumentRead
+from ..services.ingest_service import IngestService
+from ..services.progress_hub import ProgressHub
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["documents"])
+
+_SSE_HEARTBEAT_SECONDS = 15.0
+_TERMINAL_STATUSES = frozenset({DocumentStatus.READY.value, DocumentStatus.FAILED.value})
+_STAGE_STATUS: dict[str, DocumentStatus] = {
+    "stored": DocumentStatus.PENDING,
+    "extracted": DocumentStatus.INDEXING,
+    "chunked": DocumentStatus.INDEXING,
+    "embedding": DocumentStatus.INDEXING,
+    "done": DocumentStatus.READY,
+    "error": DocumentStatus.FAILED,
+}
+
+
+def _sse_line(payload: dict[str, Any]) -> str:
+    """SSE çerçevesi: tek ``data:`` satırı + boş satır (README sözleşmesi)."""
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _event_from_document(document: Document) -> dict[str, Any]:
+    """Kalıcı kayıttan tek seferlik durum olayı üretir (geçmiş yoksa)."""
+    current = DocumentStatus(document.status)
+    if current is DocumentStatus.READY:
+        message = "İndeksleme tamamlandı."
+    elif current is DocumentStatus.FAILED:
+        message = document.error_message or "İndeksleme başarısız."
+    else:
+        message = "İndeksleme sürüyor."
+    return {
+        "event": "progress",
+        "data": DocumentProgress(
+            document_id=document.id,
+            status=current,
+            stage=current.value,
+            message=message,
+            progress=1.0 if current is DocumentStatus.READY else 0.0,
+        ).model_dump(mode="json"),
+    }
+
+
+def _event_from_progress(document_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Servis ilerleme olayını SSE sözleşmesine çevirir."""
+    stage = str(payload.get("stage", "indexing"))
+    progress = min(1.0, max(0.0, float(payload.get("progress", 0.0) or 0.0)))
+    data = DocumentProgress(
+        document_id=document_id,
+        status=_STAGE_STATUS.get(stage, DocumentStatus.INDEXING),
+        stage=stage,
+        message=str(payload.get("message", "")),
+        progress=progress,
+    )
+    return {"event": "progress", "data": data.model_dump(mode="json")}
+
+
+async def _get_document(session: AsyncSession, document_id: str) -> Document:
+    document = await session.get(Document, document_id)
+    if document is None:
+        raise NotFoundError("Belge bulunamadı.", details={"document_id": document_id})
+    return document
+
+
+async def run_ingest(
+    document_id: str,
+    course_id: str,
+    file_name: str,
+    data: bytes,
+    hub: ProgressHub,
+) -> None:
+    """Arka plan görevi: PDF'i indeksler, ilerlemeyi SSE kanalına yayınlar."""
+    ingest = get_ingest_service()
+    try:
+        async with get_session_factory()() as session:
+            await ingest.ingest(
+                session,
+                course_id=course_id,
+                file_name=file_name,
+                data=data,
+                document_id=document_id,
+                on_progress=lambda event: hub.publish(document_id, event),
+            )
+    except AppError as exc:
+        logger.warning("İndeksleme başarısız (belge=%s): %s", document_id, exc.message)
+        await hub.publish(
+            document_id,
+            {"stage": "error", "message": exc.message, "progress": 0.0},
+        )
+    except Exception:  # pragma: no cover - beklenmeyen çökme
+        logger.exception("İndeksleme görevi çöktü (belge=%s)", document_id)
+        await hub.publish(
+            document_id,
+            {
+                "stage": "error",
+                "message": "İndeksleme sırasında beklenmeyen bir hata oluştu.",
+                "progress": 0.0,
+            },
+        )
+
+
+@router.post(
+    "/courses/{course_id}/documents",
+    response_model=list[DocumentRead],
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="PDF yükle (indeksleme arka planda)",
+)
+async def upload_documents(
+    course_id: str,
+    files: Annotated[list[UploadFile], File(description="Bir veya birden çok PDF")],
+    background_tasks: BackgroundTasks,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    ingest: Annotated[IngestService, Depends(get_ingest_service)],
+    hub: Annotated[ProgressHub, Depends(get_progress_hub)],
+) -> list[DocumentRead]:
+    """PDF'leri doğrular, SHA-256 mükerrer denetimi yapar ve indekslemeyi başlatır."""
+    course = await session.get(Course, course_id)
+    if course is None:
+        raise NotFoundError("Ders bulunamadı.", details={"course_id": course_id})
+    if not files:
+        raise ValidationAppError("En az bir PDF yüklenmeli.")
+    if len(files) > 20:
+        raise ValidationAppError("Tek istekte en fazla 20 PDF yüklenebilir.")
+
+    # 1) Tüm dosyaları doğrula; hiçbiri yazılmadan önce hata verirsek kısmi yükleme olmaz.
+    prepared: list[tuple[str, str, bytes]] = []
+    seen_hashes: set[str] = set()
+    for upload in files:
+        data = await upload.read()
+        file_name = safe_filename(upload.filename or "belge.pdf")
+        ingest.validate_upload(file_name, data)
+        digest = await asyncio.to_thread(hashlib.sha256(data).hexdigest)
+        if digest in seen_hashes:
+            raise ConflictError(
+                f"'{file_name}' aynı istekte birden fazla kez gönderildi.",
+                details={"file_name": file_name},
+            )
+        seen_hashes.add(digest)
+        prepared.append((file_name, digest, data))
+
+    # 2) Veritabanında (ders içi/dersler arası) mükerrer var mı?
+    for file_name, digest, _ in prepared:
+        await ingest.reject_duplicate(session, course_id, digest, file_name)
+
+    # 3) Kayıtları aç ve indekslemeyi arka plana bırak.
+    upload_dir = get_settings().upload_dir / course_id
+    accepted: list[DocumentRead] = []
+    for file_name, digest, data in prepared:
+        document = Document(
+            course_id=course_id,
+            file_name=file_name,
+            file_hash=digest,
+            status=DocumentStatus.PENDING.value,
+        )
+        session.add(document)
+        await session.commit()
+        await session.refresh(document)
+        # İndeksleme başlamadan önce yol belli olsun; silme ucu dosyayı bulabilsin.
+        document.stored_path = str(upload_dir / f"{document.id}.pdf")
+        await session.commit()
+        accepted.append(DocumentRead.model_validate(document))
+        background_tasks.add_task(run_ingest, document.id, course_id, file_name, data, hub)
+
+    logger.info("%d PDF kuyruğa alındı (ders=%s)", len(accepted), course_id)
+    return accepted
+
+
+@router.get(
+    "/courses/{course_id}/documents",
+    response_model=list[DocumentRead],
+    summary="Dersin belgeleri",
+)
+async def list_documents(
+    course_id: str,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> list[DocumentRead]:
+    course = await session.get(Course, course_id)
+    if course is None:
+        raise NotFoundError("Ders bulunamadı.", details={"course_id": course_id})
+    documents = (
+        (
+            await session.execute(
+                select(Document)
+                .where(Document.course_id == course_id)
+                .order_by(Document.created_at.desc(), Document.file_name)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return [DocumentRead.model_validate(document) for document in documents]
+
+
+@router.get("/documents/{document_id}", response_model=DocumentRead, summary="Belge ayrıntısı")
+async def get_document(
+    document_id: str,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> DocumentRead:
+    document = await _get_document(session, document_id)
+    return DocumentRead.model_validate(document)
+
+
+@router.get("/documents/{document_id}/status", summary="İndeksleme ilerlemesi (SSE)")
+async def document_status(
+    document_id: str,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    hub: Annotated[ProgressHub, Depends(get_progress_hub)],
+) -> StreamingResponse:
+    """Belge hazır/hata ise tek olayla biter; değilse ilerleme akışını açar."""
+    document = await _get_document(session, document_id)
+    snapshot_event = _event_from_document(document)
+
+    async def event_stream() -> AsyncIterator[str]:
+        async with hub.subscribe(document_id) as queue:
+            if queue.empty():
+                # Sunucu yeni açıldı ya da olay üretilmedi: kalıcı durumu bildir.
+                yield _sse_line(snapshot_event)
+                if snapshot_event["data"]["status"] in _TERMINAL_STATUSES:
+                    return
+            while True:
+                if await request.is_disconnected():
+                    return
+                try:
+                    payload = await asyncio.wait_for(
+                        queue.get(), timeout=_SSE_HEARTBEAT_SECONDS
+                    )
+                except TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+                event = _event_from_progress(document_id, payload)
+                yield _sse_line(event)
+                if event["data"]["status"] in _TERMINAL_STATUSES:
+                    return
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.delete(
+    "/documents/{document_id}",
+    response_model=DocumentDeleteResult,
+    summary="Belgeyi ve indeksini sil",
+)
+async def delete_document(
+    document_id: str,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    ingest: Annotated[IngestService, Depends(get_ingest_service)],
+    hub: Annotated[ProgressHub, Depends(get_progress_hub)],
+) -> DocumentDeleteResult:
+    """ChromaDB parçalarını, diskteki PDF'i, SQLite kaydını ve BM25 önbelleğini siler."""
+    result = await ingest.delete_document(session, document_id)
+    await hub.clear(document_id)
+    return DocumentDeleteResult(**result)

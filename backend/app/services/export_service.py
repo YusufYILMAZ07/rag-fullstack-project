@@ -61,6 +61,28 @@ _FONT_CANDIDATES: list[tuple[str | None, str | None, str | None]] = [
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf",
     ),
+    # Dağıtıma göre değişen yollar (Arch/Fedora için dejavu, Noto fallback).
+    (
+        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans-Oblique.ttf",
+    ),
+    (
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Italic.ttf",
+    ),
+    (
+        "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/google-noto/NotoSans-Bold.ttf",
+        "/usr/share/fonts/google-noto/NotoSans-Italic.ttf",
+    ),
+    # macOS kullanıcı fontları (Font Book ile kurulan Arial Unicode vb.).
+    (
+        str(Path.home() / "Library/Fonts/Arial Unicode.ttf"),
+        str(Path.home() / "Library/Fonts/Arial Bold.ttf"),
+        str(Path.home() / "Library/Fonts/Arial Italic.ttf"),
+    ),
 ]
 
 

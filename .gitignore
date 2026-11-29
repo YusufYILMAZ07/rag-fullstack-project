@@ -21,8 +21,8 @@ build/
 # SQLite, ChromaDB, BM25 indeksleri, yüklenen PDF'ler burada tutulur.
 data/
 backend/data/
-backend/app/assets/fonts/*.ttf
-!backend/app/assets/fonts/.gitkeep
+# PDF dışa aktarma fontları (ör. DejaVuSans.ttf) offline kurulum için repoda tutulabilir.
+backend/app/assets/fonts/*.tmp
 # Eski prototipten kalan indeks/önbellek klasörleri (artık APP_DATA_DIR altında).
 chroma_db/
 **/study_notes_cache/
@@ -36,6 +36,8 @@ Thumbs.db
 # ---------------- Editörler ----------------
 .idea/
 .vscode/
+# Yerel ajan/IDE ayarları makineye özel; depoda tutulmaz.
+.claude/
 *.swp
 
 # ---------------- Flutter (Adım 3) ----------------

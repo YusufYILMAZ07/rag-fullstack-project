@@ -91,7 +91,7 @@ class OllamaEmbedder:
             "model": self.model,
             "input": texts,
             "truncate": True,
-            "keep_alive": self._settings.llm_keep_alive,
+            "keep_alive": self._settings.embed_keep_alive,
         }
         try:
             data = await self._post("/api/embed", payload)
@@ -105,7 +105,7 @@ class OllamaEmbedder:
                     {
                         "model": self.model,
                         "prompt": text,
-                        "keep_alive": self._settings.llm_keep_alive,
+                        "keep_alive": self._settings.embed_keep_alive,
                     },
                 )
                 vectors.append(legacy.get("embedding"))

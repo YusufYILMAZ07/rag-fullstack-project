@@ -21,6 +21,8 @@ from .core.errors import register_exception_handlers
 from .core.http import close_http_client
 from .core.logging import configure_logging
 from .db.session import dispose_db, init_db
+from .routers import courses as courses_router
+from .routers import documents as documents_router
 from .routers import health as health_router
 
 logger = logging.getLogger(__name__)
@@ -76,14 +78,15 @@ def create_app() -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
+        allow_origin_regex=settings.cors_origin_regex or None,
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
     register_exception_handlers(application)
     application.include_router(health_router.router)
-
-    # Adım 2: courses / documents / notes / chat / study router'ları buraya eklenecek.
+    application.include_router(courses_router.router, prefix=settings.api_prefix)
+    application.include_router(documents_router.router, prefix=settings.api_prefix)
 
     @application.get("/", tags=["meta"], summary="Uygulama bilgisi")
     async def root() -> dict[str, object]:

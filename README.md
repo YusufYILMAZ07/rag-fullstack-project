@@ -177,13 +177,21 @@ Kurulumdan sonra **internet bağlantısı kapatılabilir**; uygulama yalnızca
 }
 ```
 
-### Adım 2'de eklenecek uçlar (şemalar ve servisler hazır)
+### Ders ve belge uçları (Adım 2 — hazır)
 
 | Yöntem | Yol | Kullanacağı servis |
 |---|---|---|
-| `POST/GET/PATCH/DELETE` | `/api/courses` | SQLAlchemy modelleri + `IngestService.purge_course` |
-| `POST` | `/api/courses/{id}/documents` | `IngestService.ingest` (çoklu PDF, hash kontrolü) |
+| `GET/POST` | `/api/courses` | SQLAlchemy modelleri (belge/not/parça sayılarıyla) |
+| `GET/PATCH/DELETE` | `/api/courses/{id}` | `IngestService.purge_course` (vektör + BM25 + PDF + SQLite) |
+| `GET/POST` | `/api/courses/{id}/documents` | `IngestService.ingest` (çoklu PDF, SHA-256 hash kontrolü) |
 | `GET/DELETE` | `/api/documents/{id}` | `DocumentRead` + `IngestService.delete_document` |
+| `GET` | `/api/documents/{id}/status` | İndeksleme ilerlemesi (**SSE**, `event: progress`) |
+
+> Yükleme `202 Accepted` döner; indeksleme arka planda sürer ve ilerleme SSE ile
+> bildirilir. Sonraki adımda notlar, sohbet ve çalışma uçları eklenecek:
+
+| Yöntem | Yol | Kullanacağı servis |
+|---|---|---|
 | `POST` | `/api/notes` | `NoteService.generate` + `Note` kaydı |
 | `GET` | `/api/notes/{id}/export?format=md|pdf` | `ExportService.to_markdown/to_pdf` |
 | `POST` | `/api/ask` | `QaService.answer` (atıflı yanıt) |
@@ -230,7 +238,9 @@ Chroma'nın varsayılan ONNX modelini indirme girişimi olmaz. HTTP istemcisi
 `trust_env=False` ile sistem proxy'lerini yok sayar. Tüm modeller Ollama sürecinde durur.
 
 **Bellek disiplini.** Tek eşzamanlı LLM isteği (semafor=1), 16'lık embedding batch'i,
-`llm_keep_alive=15m`. 8 GB cihazda takas baskısı oluşmaz.
+`llm_keep_alive=2m` ve `embed_keep_alive=30s` — modeller iş bitince hızla bellekten
+bırakılır. OCR varsayılan olarak 150 DPI ve ilk 40 sayfayla sınırlıdır; PDF başına üst
+sınır 50 MB'tır. 8 GB cihazda takas baskısı oluşmaz.
 
 ## 7. Yol haritası: Adım 2–4
 
@@ -242,11 +252,11 @@ ChromaDB + BM25 hibrit getirimi, Map-Reduce not üretimi, dışa aktarma, `/heal
 
 | Router | Uç noktalar | Not |
 |---|---|---|
-| `courses` | `POST/GET/PATCH/DELETE /courses` | Ders bazlı izolasyon |
-| `documents` | `POST /courses/{id}/documents` (çoklu PDF), `GET /documents/{id}/status` | Yükleme ilerlemesi SSE |
-| `notes` | `POST /notes`, `GET /notes`, `POST /notes/{id}/export` | Map-Reduce arka planda |
-| `chat` | `POST /chat/ask`, `POST /chat/ask/stream` | `/ask/stream` SSE |
-| `study` | `GET /study/due`, `POST /study/review` | SM-2 tekrar takvimi |
+| `courses` | `POST/GET/PATCH/DELETE /courses` | Ders bazlı izolasyon; silme üç katmanı temizler | ✅ |
+| `documents` | `POST/GET /courses/{id}/documents`, `GET/DELETE /documents/{id}`, `GET /documents/{id}/status` | SHA-256 mükerrer denetimi, SSE ilerleme | ✅ |
+| `notes` | `POST /notes`, `GET /notes`, `POST /notes/{id}/export` | Map-Reduce arka planda | ⏳ |
+| `chat` | `POST /chat/ask`, `POST /chat/ask/stream` | `/ask/stream` SSE | ⏳ |
+| `study` | `GET /study/due`, `POST /study/review` | SM-2 tekrar takvimi | ⏳ |
 
 **Geriye dönük uyumluluk.** Repodaki mevcut Flutter istemcisi `/api/v1/upload-pdf`,
 `/api/v1/courses` ve `/api/v1/study-notes` yollarını çağırıyor. Adım 2'de yeni uçlar bu

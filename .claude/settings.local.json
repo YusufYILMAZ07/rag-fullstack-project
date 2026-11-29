@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(ollama list *)",
-      "Bash(flutter --version)"
-    ]
-  }
-}

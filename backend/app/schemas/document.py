@@ -28,6 +28,24 @@ class DocumentRead(ApiModel):
     updated_at: datetime
 
 
+class DocumentProgress(ApiModel):
+    """İndeksleme ilerleme olayı (SSE gövdesi)."""
+
+    document_id: str
+    status: DocumentStatus
+    stage: str
+    message: str = ""
+    progress: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
+class DocumentDeleteResult(ApiModel):
+    """Belge silme sonucu."""
+
+    document_id: str
+    course_id: str
+    removed_chunks: int = 0
+
+
 class IndexReport(ApiModel):
     """İndeksleme sonucu (Adım 2'de yükleme uçlarının yanıtı)."""
 

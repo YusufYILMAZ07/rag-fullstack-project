@@ -28,3 +28,11 @@ class CourseRead(ApiModel):
     document_count: int = 0
     note_count: int = 0
     chunk_count: int = 0
+
+
+class CourseDeleteResult(ApiModel):
+    """Ders silme sonucu (vektörler, PDF'ler ve SQLite kayıtları temizlenir)."""
+
+    course_id: str
+    removed_documents: int = 0
+    removed_chunks: int = 0

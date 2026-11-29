@@ -7,6 +7,7 @@ sözcüksel eşleşmeler adil biçimde sıralanır.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -66,7 +67,13 @@ def reciprocal_rank_fusion(
 
 
 class HybridRetriever:
-    """Vektör + BM25 getirimini birleştiren servis."""
+    """Vektör + BM25 getirimini birleştiren servis.
+
+    BM25 indeksi ``Bm25Store`` tarafından ``course_id`` bazında bellekte
+    önbelleklenir; belge eklenmesi/silinmesi yalnızca ilgili dersin anahtarını
+    geçersiz kılar (``invalidate_course``). Böylece başka bir dersin indeksi
+    yeniden kurulmaz ve 8 GB cihazda bellek/CPU tasarrufu sağlanır.
+    """
 
     def __init__(
         self,
@@ -79,6 +86,10 @@ class HybridRetriever:
         self._embedder = embedder
         self._vector_store = vector_store
         self._bm25_store = bm25_store
+
+    async def invalidate_course(self, course_id: str) -> None:
+        """Yalnızca verilen dersin BM25 bellek/disk önbelleğini temizler."""
+        await self._bm25_store.invalidate(course_id)
 
     async def retrieve(
         self,
@@ -124,9 +135,9 @@ class HybridRetriever:
         try:
             index = await self._bm25_store.get(course_id)
             # Belge filtresi varsa daha fazla aday çekip sonra eleriz.
-            bm25_hits = index.search(
-                question, limit=lexical_limit * (4 if doc_filter else 1)
-            )
+            bm25_limit = lexical_limit * (4 if doc_filter else 1)
+            # BM25 skorlaması CPU yoğundur; olay döngüsünü bloklamamak için thread'e taşınır.
+            bm25_hits = await asyncio.to_thread(index.search, question, bm25_limit)
         except Exception as exc:  # pragma: no cover - BM25 opsiyonel güçlendirme
             logger.warning(
                 "BM25 araması başarısız, yalnızca vektör sonuçları kullanılacak: %s", exc
