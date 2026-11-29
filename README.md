@@ -87,6 +87,7 @@ offline-ders-notu/
 │   ├── scripts/
 │   │   └── smoke_offline.py         # uçtan uca duman testi (PDF → RAG → export)
 │   └── tests/                       # 9 test dosyası, 45 test (~1,4 sn)
+├── frontend/                        # Flutter istemcisi (Adım 3); .env → API_BASE_URL
 └── data/                            # git dışı: app.db, chroma/, bm25/, uploads/
 ```
 
@@ -246,6 +247,11 @@ ChromaDB + BM25 hibrit getirimi, Map-Reduce not üretimi, dışa aktarma, `/heal
 | `notes` | `POST /notes`, `GET /notes`, `POST /notes/{id}/export` | Map-Reduce arka planda |
 | `chat` | `POST /chat/ask`, `POST /chat/ask/stream` | `/ask/stream` SSE |
 | `study` | `GET /study/due`, `POST /study/review` | SM-2 tekrar takvimi |
+
+**Geriye dönük uyumluluk.** Repodaki mevcut Flutter istemcisi `/api/v1/upload-pdf`,
+`/api/v1/courses` ve `/api/v1/study-notes` yollarını çağırıyor. Adım 2'de yeni uçlar bu
+adlarla da sunulacak (ince bir uyumluluk katmanı), böylece arayüz değiştirilmeden çalışmaya
+devam eder; arayüz Adım 3'te yeni sözleşmeye taşınır.
 
 **Adım 3 — Arayüz (Flutter + drift).** Masaüstü/mobil istemci: ders ve dosya yönetimi,
 PDF görüntüleyici (atıfa tıklayınca ilgili sayfaya gitme), not düzenleyici, kart çalışma

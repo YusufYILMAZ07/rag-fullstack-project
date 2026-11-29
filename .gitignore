@@ -8,6 +8,8 @@ env/
 .env
 .env.*
 !.env.example
+# Flutter istemcisinin backend adresini tutan (sır içermeyen) yapılandırması izlenir.
+!frontend/.env
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
@@ -21,6 +23,9 @@ data/
 backend/data/
 backend/app/assets/fonts/*.ttf
 !backend/app/assets/fonts/.gitkeep
+# Eski prototipten kalan indeks/önbellek klasörleri (artık APP_DATA_DIR altında).
+chroma_db/
+**/study_notes_cache/
 
 # ---------------- Geçici dosyalar ----------------
 *.log
