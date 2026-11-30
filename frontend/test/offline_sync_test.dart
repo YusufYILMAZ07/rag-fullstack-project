@@ -10,18 +10,36 @@ import 'package:rag_frontend/data/repositories/study_repository.dart';
 
 /// Ağ yokken her isteği reddeden, çevrimiçiyken SM-2 sonucu döndüren sahte API.
 class _FakeApi extends ApiClient {
-  _FakeApi({required this.online}) : super(baseUrl: 'http://offline.test');
+  _FakeApi({
+    this.online = false,
+    this.failReviews = false,
+    this.reviewFailsWith404 = false,
+    this.reviewDelay,
+    this.serverCards = const [],
+  }) : super(baseUrl: 'http://offline.test');
 
-  final bool online;
+  bool online;
+  bool failReviews;
+  bool reviewFailsWith404;
+  Duration? reviewDelay;
+  List<Flashcard> serverCards;
   final List<({String cardId, int quality})> reviewCalls = [];
+  final List<({int limit, int offset})> quizCalls = [];
 
   @override
   Future<ReviewResult> reviewFlashcard(
     String cardId, {
     required int quality,
   }) async {
-    if (!online) {
+    final delay = reviewDelay;
+    if (delay != null) {
+      await Future<void>.delayed(delay);
+    }
+    if (!online || failReviews) {
       throw ApiException.network();
+    }
+    if (reviewFailsWith404) {
+      throw ApiException.fromHttp(404, '{"error":{"message":"yok"}}');
     }
     reviewCalls.add((cardId: cardId, quality: quality));
     return ReviewResult(
@@ -31,6 +49,27 @@ class _FakeApi extends ApiClient {
       repetitions: 1,
       dueAt: DateTime.now().toUtc().add(const Duration(days: 1)),
     );
+  }
+
+  @override
+  Future<List<Flashcard>> courseFlashcards(String courseId) async {
+    if (!online) {
+      throw ApiException.network();
+    }
+    return serverCards;
+  }
+
+  @override
+  Future<List<QuizQuestion>> courseQuiz(
+    String courseId, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    if (!online) {
+      throw ApiException.network();
+    }
+    quizCalls.add((limit: limit, offset: offset));
+    return const [];
   }
 }
 
@@ -153,5 +192,127 @@ void main() {
     await study.review('f1', 1);
 
     expect(await db.pendingReviewCount(), 2);
+  });
+
+  test('çevrimiçi puan yalnızca kendi pendingId satırını siler', () async {
+    await _seed(db);
+    await StudyRepository(db: db, api: _FakeApi()).review('f1', 3);
+    expect(await db.pendingReviewCount(), 1);
+
+    final online = _FakeApi(online: true);
+    await StudyRepository(db: db, api: online).review('f1', 5);
+
+    final rows = await db.pendingReviewRows();
+    expect(rows, hasLength(1));
+    expect(rows.single.quality, 3, reason: 'Eski kuyruk puanı korunmalı.');
+    expect(online.reviewCalls.single.quality, 5);
+  });
+
+  test('eşzamanlı syncPending çağrıları tek kez gönderir', () async {
+    await _seed(db);
+    await StudyRepository(db: db, api: _FakeApi()).review('f1', 4);
+
+    final online = _FakeApi(
+      online: true,
+      reviewDelay: const Duration(milliseconds: 50),
+    );
+    final study = StudyRepository(db: db, api: online);
+
+    final results = await Future.wait([
+      study.syncPending(),
+      study.syncPending(),
+      study.syncPending(),
+    ]);
+
+    expect(results, [1, 1, 1]);
+    expect(online.reviewCalls, hasLength(1));
+    expect(await db.pendingReviewCount(), 0);
+  });
+
+  test('refresh bekleyen kartın yerel SM-2 durumunu ezmez', () async {
+    await _seed(db);
+    await StudyRepository(db: db, api: _FakeApi()).review('f1', 4);
+    final localBefore = await db.flashcardById('f1');
+    expect(localBefore!.repetitions, 1);
+
+    final api = _FakeApi(
+      online: true,
+      failReviews: true,
+      serverCards: [
+        Flashcard(
+          id: 'f1',
+          courseId: 'c1',
+          front: 'Türev nedir?',
+          back: 'Anlık değişim oranı.',
+          repetitions: 9,
+          intervalDays: 30,
+          easeFactor: 2.9,
+          dueAt: DateTime.now().toUtc().add(const Duration(days: 30)),
+        ),
+      ],
+    );
+    await StudyRepository(db: db, api: api).refresh('c1');
+
+    final localAfter = await db.flashcardById('f1');
+    expect(localAfter!.repetitions, 1);
+    expect(localAfter.intervalDays, 1);
+    expect(localAfter.dueAt.difference(DateTime.now()).inHours, lessThan(30));
+    expect(await db.pendingReviewCount(), 1);
+    expect(api.quizCalls.single.limit, 200);
+    expect(api.quizCalls.single.offset, 0);
+  });
+
+  test('404 dönen kartın kuyruk satırı düşürülür', () async {
+    await _seed(db);
+    await StudyRepository(db: db, api: _FakeApi()).review('f1', 4);
+    final api = _FakeApi(online: true, reviewFailsWith404: true);
+
+    final synced = await StudyRepository(db: db, api: api).syncPending();
+
+    expect(synced, 0);
+    expect(await db.pendingReviewCount(), 0);
+    expect(api.reviewCalls, isEmpty);
+  });
+
+  test('5 başarısız denemeden sonra kuyruk satırı düşürülür', () async {
+    await _seed(db);
+    final study = StudyRepository(db: db, api: _FakeApi());
+    await study.review('f1', 4);
+
+    for (var attempt = 1; attempt <= 4; attempt++) {
+      await study.syncPending();
+      final rows = await db.pendingReviewRows();
+      expect(rows, hasLength(1));
+      expect(rows.single.attempts, attempt);
+      expect(rows.single.lastError, isNotNull);
+    }
+
+    await study.syncPending();
+    expect(await db.pendingReviewCount(), 0);
+  });
+
+  test('due_count sabit değil, her sorguda SQLite saatinden hesaplanır', () async {
+    await _seed(db);
+    expect((await db.watchCourseSummaries().first).single.dueCount, 1);
+
+    await db.updateCardSchedule(
+      cardId: 'f1',
+      easeFactor: 2.5,
+      intervalDays: 1,
+      repetitions: 1,
+      dueAt: DateTime.now().toUtc().add(const Duration(days: 1)),
+    );
+    expect((await db.watchCourseSummaries().first).single.dueCount, 0);
+
+    await db.upsertFlashcards([
+      LocalFlashcardsCompanion.insert(
+        id: 'f2',
+        courseId: 'c1',
+        front: 'İntegral nedir?',
+        back: 'Alan hesabı.',
+        dueAt: DateTime.now().toUtc().subtract(const Duration(hours: 1)),
+      ),
+    ]);
+    expect((await db.watchCourseSummaries().first).single.dueCount, 1);
   });
 }

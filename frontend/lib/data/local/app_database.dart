@@ -105,6 +105,12 @@ class PendingReviews extends Table {
   TextColumn get flashcardId => text()();
   IntColumn get quality => integer()();
   DateTimeColumn get reviewedAt => dateTime()();
+
+  /// Kaç kez gönderilmeye çalışıldığı (sonsuz yeniden denemeyi kesmek için).
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+
+  /// Son gönderim hatası (jüri/demo sırasında tanılama için).
+  TextColumn get lastError => text().nullable()();
 }
 
 @DriftDatabase(
@@ -125,15 +131,29 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'offline_notes'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (Migrator m) async => m.createAll(),
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 2) {
+        await m.addColumn(pendingReviews, pendingReviews.attempts);
+        await m.addColumn(pendingReviews, pendingReviews.lastError);
+      }
+    },
+  );
 
   // -------------------------------------------------------------------------
   // Dersler
   // -------------------------------------------------------------------------
 
   /// Dersleri yerel belge/not/kart sayılarıyla birlikte canlı yayınlar.
+  ///
+  /// `due_count` SQLite içinde `strftime('%s','now')` ile **her sorguda**
+  /// hesaplanır; sabit bir `nowSeconds` değişkeni kullanılsaydı uygulama açık
+  /// kaldıkça tekrar sayısı donar ve kartlar zamanı geldiği hâlde görünmezdi.
   Stream<List<Course>> watchCourseSummaries() {
-    final nowSeconds = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
     return customSelect(
       '''
       SELECT c.id AS id, c.name AS name, c.description AS description,
@@ -143,11 +163,11 @@ class AppDatabase extends _$AppDatabase {
              (SELECT COUNT(*) FROM local_notes n
                 WHERE n.course_id = c.id) AS note_count,
              (SELECT COUNT(*) FROM local_flashcards f
-                WHERE f.course_id = c.id AND f.due_at <= ?) AS due_count
+                WHERE f.course_id = c.id
+                  AND f.due_at <= CAST(strftime('%s', 'now') AS INTEGER)) AS due_count
       FROM local_courses c
       ORDER BY c.name COLLATE NOCASE ASC
       ''',
-      variables: [Variable.withInt(nowSeconds)],
       readsFrom: {localCourses, localDocuments, localNotes, localFlashcards},
     ).watch().map(
       (rows) => rows
@@ -400,7 +420,12 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Çevrimdışı SM-2: kartı yerelde günceller ve senkron kuyruğuna ekler.
-  Future<LocalFlashcard> applyReview({
+  ///
+  /// Döndürülen kayıt, **yalnızca bu çağrıda** oluşturulan kuyruk satırının
+  /// `pendingId` değerini taşır. Sunucu çağrısı başarılı olduğunda kartın tüm
+  /// bekleyen satırları değil, sadece bu satır silinir; böylece aynı kart için
+  /// daha önce kuyruğa girmiş puanlar kaybolmaz.
+  Future<({LocalFlashcard card, int pendingId})> applyReview({
     required String cardId,
     required int quality,
     DateTime? now,
@@ -430,18 +455,21 @@ class AppDatabase extends _$AppDatabase {
           dueAt: Value(result.dueAt),
         ),
       );
-      await into(pendingReviews).insert(
+      final pendingId = await into(pendingReviews).insert(
         PendingReviewsCompanion.insert(
           flashcardId: cardId,
           quality: quality,
           reviewedAt: moment,
         ),
       );
-      return card.copyWith(
-        easeFactor: result.easeFactor,
-        intervalDays: result.intervalDays,
-        repetitions: result.repetitions,
-        dueAt: result.dueAt,
+      return (
+        card: card.copyWith(
+          easeFactor: result.easeFactor,
+          intervalDays: result.intervalDays,
+          repetitions: result.repetitions,
+          dueAt: result.dueAt,
+        ),
+        pendingId: pendingId,
       );
     });
   }
@@ -528,21 +556,44 @@ class AppDatabase extends _$AppDatabase {
     return rows.length;
   }
 
-  Future<void> deletePendingReview(int id) async {
+  /// Kuyrukta bekleyen kart kimlikleri (refresh'in yerel SM-2 durumunu
+  /// ezmemesi için).
+  Future<Set<String>> pendingFlashcardIds() async {
+    final rows = await select(pendingReviews).get();
+    return rows.map((row) => row.flashcardId).toSet();
+  }
+
+  /// Yalnızca verilen kuyruk satırını siler (aynı kartın diğer puanları kalır).
+  Future<void> deletePendingById(int id) async {
     await (delete(pendingReviews)..where((t) => t.id.equals(id))).go();
   }
 
-  Future<void> deletePendingForCard(String cardId) async {
-    await (delete(
+  /// Başarısız gönderim sayacını artırır ve son hatayı kaydeder.
+  ///
+  /// Döndürülen değer güncel `attempts` sayısıdır; çağıran taraf üst sınırı
+  /// aşınca satırı düşürür.
+  Future<int> incrementPendingAttempt(int id, String error) async {
+    final row = await (select(
       pendingReviews,
-    )..where((t) => t.flashcardId.equals(cardId))).go();
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (row == null) {
+      return 0;
+    }
+    final attempts = row.attempts + 1;
+    await (update(
+      pendingReviews,
+    )..where((t) => t.id.equals(id))).write(
+      PendingReviewsCompanion(
+        attempts: Value(attempts),
+        lastError: Value(error),
+      ),
+    );
+    return attempts;
   }
 
   /// Sunucuda artık olmayan kartları (bekleyen tekrarı olanlar hariç) temizler.
   Future<void> pruneFlashcards(String courseId, Set<String> keepIds) async {
-    final pendingCardIds = (await select(pendingReviews).get())
-        .map((row) => row.flashcardId)
-        .toSet();
+    final pendingCardIds = await pendingFlashcardIds();
     final local = await (select(
       localFlashcards,
     )..where((t) => t.courseId.equals(courseId))).get();

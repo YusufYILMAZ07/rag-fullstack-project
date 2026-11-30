@@ -261,6 +261,25 @@ def test_quiz_endpoint_returns_persisted_questions(study_api) -> None:
     assert limited.status_code == 200, limited.text
     assert len(limited.json()) == 1
 
+    skipped = api.client.get(
+        f"/api/courses/{course_id}/quiz", params={"limit": 1, "offset": 1}
+    )
+    assert skipped.status_code == 200, skipped.text
+    assert skipped.json() == []
+
+    assert (
+        api.client.get(
+            f"/api/courses/{course_id}/quiz", params={"limit": 201}
+        ).status_code
+        == 422
+    )
+    assert (
+        api.client.get(
+            f"/api/courses/{course_id}/quiz", params={"offset": -1}
+        ).status_code
+        == 422
+    )
+
     empty_course = _course(api, name="Boş Ders")
     empty = api.client.get(f"/api/courses/{empty_course}/quiz")
     assert empty.status_code == 200

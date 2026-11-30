@@ -204,9 +204,18 @@ async def list_flashcards(
 async def list_quiz_questions(
     course_id: str,
     session: Annotated[AsyncSession, Depends(get_session)],
-    limit: Annotated[int, Query(ge=1, le=100, description="Döndürülecek soru sayısı")] = 20,
+    limit: Annotated[
+        int, Query(ge=1, le=200, description="Döndürülecek soru sayısı")
+    ] = 20,
+    offset: Annotated[
+        int, Query(ge=0, description="Sayfalama için atlanacak soru sayısı")
+    ] = 0,
 ) -> list[QuizQuestionRead]:
-    """Dersin kayıtlı quiz sorularını yeni→eski sırada, en fazla ``limit`` döndürür."""
+    """Dersin kayıtlı quiz sorularını yeni→eski sırada sayfalar.
+
+    ``limit`` en fazla 200'dür; ``offset`` ile tüm sorular sayfa sayfa çekilip
+    istemcide silme yerine upsert edilebilir.
+    """
     await _get_course(session, course_id)
     rows = (
         (
@@ -214,6 +223,7 @@ async def list_quiz_questions(
                 select(QuizQuestion)
                 .where(QuizQuestion.course_id == course_id)
                 .order_by(QuizQuestion.created_at.desc(), QuizQuestion.id.desc())
+                .offset(offset)
                 .limit(limit)
             )
         )

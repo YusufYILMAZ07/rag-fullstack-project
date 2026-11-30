@@ -16,15 +16,28 @@ class ApiClient {
   ApiClient({required String baseUrl, http.Client? httpClient})
     : baseUrl = AppConfig.normalize(baseUrl),
       _http = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null,
       _sse = SseClient(httpClient: httpClient ?? http.Client());
 
   final String baseUrl;
   final http.Client _http;
   final SseClient _sse;
 
+  /// Dışarıdan istemci verildiyse sahibi çağırandır; biz kapatmayız.
+  final bool _ownsClient;
+  bool _closed = false;
+
   void close() {
+    if (_closed) {
+      return;
+    }
+    _closed = true;
+    // Enjekte edilen istemci hem JSON hem SSE tarafında paylaşılır; iki kez
+    // kapatmamak için yalnızca bir kez `_sse.close()` çağrılır.
     _sse.close();
-    _http.close();
+    if (_ownsClient) {
+      _http.close();
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -452,12 +465,13 @@ class ApiClient {
   Future<List<QuizQuestion>> courseQuiz(
     String courseId, {
     int limit = 20,
+    int offset = 0,
   }) async {
     final raw = _list(
       await _send(
         'GET',
         '/api/courses/$courseId/quiz',
-        query: {'limit': limit},
+        query: {'limit': limit, 'offset': offset},
       ),
     );
     return raw
