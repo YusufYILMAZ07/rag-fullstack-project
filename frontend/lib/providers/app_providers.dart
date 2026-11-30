@@ -167,10 +167,11 @@ final coursesProvider = StreamProvider<List<Course>>(
   (ref) => ref.watch(courseRepositoryProvider).watchCourses(),
 );
 
-final documentsProvider = StreamProvider.family<List<PdfDocument>, String>(
-  (ref, courseId) =>
-      ref.watch(documentRepositoryProvider).watchDocuments(courseId),
-);
+final documentsProvider = StreamProvider.autoDispose
+    .family<List<PdfDocument>, String>(
+      (ref, courseId) =>
+          ref.watch(documentRepositoryProvider).watchDocuments(courseId),
+    );
 
 final documentProgressProvider = StreamProvider.autoDispose
     .family<DocumentProgress, String>(
@@ -178,21 +179,27 @@ final documentProgressProvider = StreamProvider.autoDispose
           ref.watch(documentRepositoryProvider).monitor(documentId),
     );
 
-final notesProvider = StreamProvider.family<List<Note>, String>(
+// `autoDispose`: ders değiştikçe eski `drift` abonelikleri bellekte birikmez.
+final notesProvider = StreamProvider.autoDispose.family<List<Note>, String>(
   (ref, courseId) => ref.watch(noteRepositoryProvider).watchNotes(courseId),
 );
 
-final chatHistoryProvider = StreamProvider.family<List<ChatTurn>, String>(
-  (ref, courseId) => ref.watch(chatRepositoryProvider).watchHistory(courseId),
-);
+final chatHistoryProvider = StreamProvider.autoDispose
+    .family<List<ChatTurn>, String>(
+      (ref, courseId) =>
+          ref.watch(chatRepositoryProvider).watchHistory(courseId),
+    );
 
-final flashcardsProvider = StreamProvider.family<List<Flashcard>, String>(
-  (ref, courseId) => ref.watch(studyRepositoryProvider).watchCards(courseId),
-);
+final flashcardsProvider = StreamProvider.autoDispose
+    .family<List<Flashcard>, String>(
+      (ref, courseId) =>
+          ref.watch(studyRepositoryProvider).watchCards(courseId),
+    );
 
-final quizProvider = StreamProvider.family<List<QuizQuestion>, String>(
-  (ref, courseId) => ref.watch(studyRepositoryProvider).watchQuiz(courseId),
-);
+final quizProvider = StreamProvider.autoDispose
+    .family<List<QuizQuestion>, String>(
+      (ref, courseId) => ref.watch(studyRepositoryProvider).watchQuiz(courseId),
+    );
 
 final pendingReviewsProvider = StreamProvider<int>(
   (ref) => ref.watch(studyRepositoryProvider).watchPendingCount(),

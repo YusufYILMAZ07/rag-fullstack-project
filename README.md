@@ -68,6 +68,8 @@ soru ──► bge-m3 embedding ──► Chroma (kosinüs, top-24) ─┐
 offline-ders-notu/
 ├── README.md
 ├── setup_offline.sh                 # tek komutluk kurulum (venv + modeller + font)
+├── start_local.sh                   # Ollama + backend'i tek komutta başlatır (Ctrl+C temiz kapatır)
+├── DEMO_CHECKLIST.md                # jüri için 5 dakikalık çevrimdışı demo akışı
 ├── .gitignore
 ├── backend/
 │   ├── requirements.txt             # TÜM sürümler sabit
@@ -91,8 +93,8 @@ offline-ders-notu/
 │   ├── benchmarks/                  # Adım 4: korpus + getirim/E2E/rapor CLI'ları
 │   │   ├── dataset/                 # 3 sentetik PDF (15 sayfa) + 25 soruluk altın küme
 │   │   ├── results/                 # retrieval.json, e2e.json (mock koşusu)
-│   │   └── generate_report.py       # docs/benchmark_report.md + benchmark_tables.tex
-│   └── tests/                       # 16 test dosyası, 104 test (~6 sn)
+│   │   └── generate_report.py       # docs/benchmark_report.md + .tex (+ --charts → PNG)
+│   └── tests/                       # 17 test dosyası (SSE dahil), 167 test (~7 sn)
 ├── frontend/                        # Flutter istemcisi (Adım 3 — hazır)
 │   ├── lib/
 │   │   ├── core/                    # config (API_BASE_URL + ayar), M3 tema, SSE, SM-2
@@ -126,13 +128,24 @@ ollama pull qwen2.5:3b            # LLM: ~1.9 GB (8 GB RAM için)
 cd offline-ders-notu
 chmod +x setup_offline.sh && ./setup_offline.sh
 
-# 4) Sunucuyu başlatın
-cd backend
-.venv/bin/uvicorn app.main:app --reload --port 8000
+# 4) Sunucuyu ve Ollama'yı tek komutla başlatın
+./start_local.sh                  # /health kontrolü + Ctrl+C ile temiz kapanış
 
-# 5) Doğrulayın
+# 5) Doğrulayın (script zaten özet yazar)
 curl -s http://127.0.0.1:8000/health | python3 -m json.tool
 ```
+
+`start_local.sh`, 8 GB M1 Air için `OLLAMA_MAX_LOADED_MODELS=1` ve
+`OLLAMA_KEEP_ALIVE=2m` ayarlarını verir, Ollama'yı (çalışmıyorsa) arka planda
+başlatır, FastAPI'yi `127.0.0.1:8000` üzerinde açar, `/health` yanıtını özetler
+ve `Ctrl+C` ile iki süreci birlikte kapatır. Codespaces/LAN için
+`APP_HOST=0.0.0.0 ./start_local.sh`.
+
+### Jüri demosu
+
+Wi-Fi kapalıyken uçtan uca 5 dakikalık akış (PDF → SSE → Cornell notu + PDF
+export → kaynak atıflı soru → tuzak soru → offline flashcard/quiz → SM-2
+senkronu) ve yedek planlar: [`DEMO_CHECKLIST.md`](DEMO_CHECKLIST.md).
 
 Kurulumdan sonra **internet bağlantısı kapatılabilir**; uygulama yalnızca
 `127.0.0.1:11434` (Ollama) ve yerel disk ile konuşur (`trust_env=False`, dış istek yok).
@@ -364,7 +377,7 @@ deterministik ölçüm paketi:
 | Korpus + altın küme | 3 sentetik Türkçe akademik PDF (15 sayfa), 25 soru (20 yanıtlanabilir + 5 bağlam dışı) | `dataset/corpus.py` |
 | Getirim | vektör / BM25 / hibrit RRF × 3 parçalama ayarı; Recall@1/3/5, MRR, nDCG@5, gecikme, indeks süresi, tepe RSS | `benchmark_retrieval.py` |
 | Uçtan uca | SSE akışı, atıf normalizasyonu; atıf doğruluğu/kesinliği/geri çağırması, anahtar kelime kapsamı, yanlış ret, uydurma oranı, ilk token/toplam gecikme | `benchmark_e2e.py` |
-| Rapor | Markdown + `booktabs` LaTeX tabloları (en iyi hücre kalın) | `generate_report.py` |
+| Rapor | Markdown + `booktabs` LaTeX tabloları (en iyi hücre kalın); `--charts` ile matplotlib PNG grafikleri (`docs/charts/`) | `generate_report.py` |
 
 `--mock` modu Ollama gerektirmez (deterministik hash embedding + kural tabanlı QA) ve
 tekrarlanabilir sonuç üretir; `--live` aynı hattı bge-m3 + `qwen2.5:3b` ile çalıştırır.
@@ -376,7 +389,7 @@ başarım iddiası için `--live` koşusu gerekir.
 
 ## 9. Test ve ölçüm planı
 
-**Otomatik testler (backend 104 + Flutter 30, toplam 134).**
+**Otomatik testler (backend 167 + Flutter test paketi).**
 
 ```bash
 cd backend
@@ -388,6 +401,7 @@ APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + y
 .venv/bin/python -m benchmarks.benchmark_retrieval --mock  # → benchmarks/results/retrieval.json
 .venv/bin/python -m benchmarks.benchmark_e2e --mock        # → benchmarks/results/e2e.json
 .venv/bin/python -m benchmarks.generate_report             # → docs/benchmark_report.md + .tex
+.venv/bin/python -m benchmarks.generate_report --charts    # + docs/charts/*.png (matplotlib varsa)
 
 cd ../frontend
 flutter pub get
@@ -405,7 +419,8 @@ SM-2 tekrar takvimi, çalışma seti üretiminde bozuk JSON retry davranışı v
 `GET /api/courses/{id}/quiz` okuma ucu (limit/404/boş liste).
 
 Flutter tarafında (`frontend/test/`): SSE çerçevesi (çok satırlı `data`, `: ping`
-heartbeat, keyfi parça sınırları, CRLF, HTTP hata zarfı, abonelik iptali),
+heartbeat, keyfi parça sınırları, CRLF, HTTP hata zarfı, abonelik iptali,
+`flush()` tampon kaybı ve akış ortasında ağ kopması),
 bellek içi `drift` ile çevrimdışı not okuma + `PendingReviews` kuyruğunun
 çevrimiçi olunca boşalması, ders sayaçlarının yerel tablolardan hesaplanması ve
 mock HTTP istemcisiyle tüm yeni `/api` yanıtlarının (ders, quiz, sohbet atıfları,
@@ -429,7 +444,9 @@ metriklerle ölçer ve sonucu `benchmarks/results/e2e.json` dosyasına yazar.
 **Raporlama (`generate_report.py`).** İki JSON'u okur, en iyi hücreyi kalınlaştırır ve
 `docs/benchmark_report.md` ile `docs/benchmark_tables.tex` (booktabs) üretir. Rapor,
 mock/live modunu ve örneklem büyüklüğünü açıkça etiketler; e2e dosyası yoksa ilgili bölümü
-"sonuç bulunamadı" olarak işaretler.
+"sonuç bulunamadı" olarak işaretler. `--charts` verilirse (matplotlib kuruluysa)
+`docs/charts/` altına üç PNG yazar — getirim metrikleri, gecikme ve uçtan uca
+kalite; matplotlib yoksa yalnızca uyarı verip raporu yine üretir.
 
 **Kaynak ölçümü.** Getirim ve e2e CLI'ları `resource.getrusage` ile tepe RSS okur; indeksleme
 ve yanıt gecikmeleri `time.perf_counter` ile ölçülür. 8 GB cihazda `--live` koşarken takas

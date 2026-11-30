@@ -8,6 +8,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/sync_controller.dart';
 import '../common/widgets/confirm_dialog.dart';
 import '../common/widgets/empty_state.dart';
+import '../common/widgets/error_card.dart';
 import 'note_detail_page.dart';
 import 'widgets/note_generator_dialog.dart';
 
@@ -78,7 +79,19 @@ class NotesScreen extends ConsumerWidget {
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => _refresh(context, ref, course.id),
-            child: notes.isEmpty
+            child: notesAsync.hasError
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                    children: [
+                      ErrorCard(
+                        title: 'Notlar yüklenemedi',
+                        message: asyncErrorText(notesAsync.error),
+                        onRetry: () => _refresh(context, ref, course.id),
+                      ),
+                    ],
+                  )
+                : notes.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
@@ -146,6 +159,8 @@ class NotesScreen extends ConsumerWidget {
     String courseId,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Akış hatası bir sonraki dinlemede temizlenebilsin diye yeniden kurulur.
+    ref.invalidate(notesProvider(courseId));
     try {
       await ref.read(noteRepositoryProvider).refresh(courseId);
     } on ApiException catch (error) {

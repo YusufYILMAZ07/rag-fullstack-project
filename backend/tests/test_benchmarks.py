@@ -339,6 +339,40 @@ def test_generate_report_without_e2e(retrieval_json: Path, tmp_path: Path) -> No
     assert "tab:e2e" not in latex_path.read_text(encoding="utf-8")
 
 
+def test_generate_report_charts_are_optional(
+    retrieval_json: Path, e2e_json: Path, tmp_path: Path
+) -> None:
+    """`--charts` matplotlib varsa PNG üretir, yoksa raporu yine de yazar."""
+    from benchmarks import generate_report
+
+    charts_dir = tmp_path / "charts"
+    markdown_path = tmp_path / "report.md"
+    code = generate_report.main(
+        [
+            "--retrieval",
+            str(retrieval_json),
+            "--e2e",
+            str(e2e_json),
+            "--markdown",
+            str(markdown_path),
+            "--latex",
+            str(tmp_path / "tables.tex"),
+            "--charts",
+            "--charts-dir",
+            str(charts_dir),
+        ]
+    )
+
+    assert code == 0
+    assert markdown_path.is_file()
+    if generate_report._matplotlib_pyplot() is None:
+        assert not charts_dir.exists() or not any(charts_dir.iterdir())
+    else:
+        assert (charts_dir / "retrieval_metrics.png").is_file()
+        assert (charts_dir / "retrieval_latency.png").is_file()
+        assert (charts_dir / "e2e_quality.png").is_file()
+
+
 def test_generate_report_requires_retrieval(tmp_path: Path) -> None:
     from benchmarks import generate_report
 

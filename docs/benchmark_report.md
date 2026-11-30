@@ -95,6 +95,7 @@ cd backend
 .venv/bin/python -m benchmarks.benchmark_retrieval --mock
 .venv/bin/python -m benchmarks.benchmark_e2e --mock
 .venv/bin/python -m benchmarks.generate_report
+.venv/bin/python -m benchmarks.generate_report --charts  # PNG grafikler
 
 # Gerçek modeller (Ollama: bge-m3 + qwen2.5:3b):
 .venv/bin/python -m benchmarks.benchmark_retrieval --live

@@ -279,14 +279,19 @@ void main() {
     final study = StudyRepository(db: db, api: _FakeApi());
     await study.review('f1', 4);
 
-    for (var attempt = 1; attempt <= 4; attempt++) {
+    // `review()` çevrimdışıyken ilk başarısız gönderimi de sayar: kuyruk satırı
+    // 1 denemeyle açılır, sonraki denemeler bunun üzerine eklenir.
+    expect((await db.pendingReviewRows()).single.attempts, 1);
+
+    for (var expected = 2; expected <= 4; expected++) {
       await study.syncPending();
       final rows = await db.pendingReviewRows();
       expect(rows, hasLength(1));
-      expect(rows.single.attempts, attempt);
+      expect(rows.single.attempts, expected);
       expect(rows.single.lastError, isNotNull);
     }
 
+    // 5. başarısız denemede satır kuyruktan düşürülür (sonsuz yeniden deneme yok).
     await study.syncPending();
     expect(await db.pendingReviewCount(), 0);
   });

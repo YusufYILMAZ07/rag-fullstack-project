@@ -6,6 +6,7 @@ import '../../core/network/api_exception.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../common/widgets/empty_state.dart';
+import '../common/widgets/error_card.dart';
 import 'widgets/document_tile.dart';
 
 /// PDF yükleme + canlı indeksleme ekranı (seçili ders için).
@@ -89,7 +90,19 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => _refresh(course),
-            child: documents.isEmpty
+            child: documentsAsync.hasError
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                    children: [
+                      ErrorCard(
+                        title: 'Belgeler yüklenemedi',
+                        message: asyncErrorText(documentsAsync.error),
+                        onRetry: () => _refresh(course),
+                      ),
+                    ],
+                  )
+                : documents.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
@@ -121,9 +134,10 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     );
   }
 
-
   Future<void> _refresh(Course course) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Akış hatası bir sonraki dinlemede temizlenebilsin diye yeniden kurulur.
+    ref.invalidate(documentsProvider(course.id));
     try {
       await ref.read(documentRepositoryProvider).refresh(course.id);
     } on ApiException catch (error) {

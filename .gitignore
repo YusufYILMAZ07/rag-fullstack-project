@@ -27,6 +27,9 @@ backend/app/assets/fonts/*.tmp
 # Eski prototipten kalan indeks/önbellek klasörleri (artık APP_DATA_DIR altında).
 chroma_db/
 **/study_notes_cache/
+# Benchmark grafikleri üretilebilir çıktıdır (`--charts`); tezde kullanmak için
+# yerelde üretilir, ikili dosyalar depoya eklenmez.
+/docs/charts/
 
 # ---------------- Geçici dosyalar ----------------
 *.log

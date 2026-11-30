@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -104,15 +105,20 @@ class SseParser {
   }
 
   /// Akış bittiğinde tamponda kalan son olayı (varsa) yayınlar.
+  ///
+  /// Satırlar işlenirken üretilen olaylar **kaybolmadan** sonuca eklenir;
+  /// böylece son `\n\n` çerçevesi gelmeden kapanan akışlarda da tampon boşaltılır.
   List<SseEvent> flush() {
+    final events = <SseEvent>[];
     if (_buffer.isNotEmpty) {
       final rest = _buffer.toString();
       _buffer.clear();
       for (final line in const LineSplitter().convert(rest)) {
-        acceptLine(line);
+        events.addAll(acceptLine(line));
       }
     }
-    return _dispatch();
+    events.addAll(_dispatch());
+    return events;
   }
 
   List<SseEvent> _dispatch() {
@@ -124,11 +130,7 @@ class SseParser {
       _id = null;
       return const [];
     }
-    final event = SseEvent(
-      event: _event,
-      data: _data.join('\n'),
-      id: _id,
-    );
+    final event = SseEvent(event: _event, data: _data.join('\n'), id: _id);
     _event = 'message';
     _id = null;
     _data.clear();
@@ -140,11 +142,20 @@ class SseParser {
 ///
 /// `POST`/`GET` ile akış açar, `event:`/`data:` olaylarını [SseEvent] olarak
 /// yayınlar. Dinleyici aboneliği iptal ettiğinde (veya [close] çağrıldığında)
-/// alttaki HTTP bağlantısı da kapatılır.
+/// alttaki HTTP bağlantısı da temiz biçimde kapatılır. Dışarıdan verilen
+/// `http.Client` istemcinin sahibi olmadığı için [close] onu kapatmaz.
 class SseClient {
-  SseClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
+  SseClient({http.Client? httpClient})
+    : _http = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null;
+
+  /// Hata gövdesini okurken sonsuza kadar beklemeyi önleyen üst sınır.
+  static const Duration _errorBodyTimeout = Duration(seconds: 10);
 
   final http.Client _http;
+
+  /// Dışarıdan istemci verildiyse sahibi çağırandır; [close] onu kapatmaz.
+  final bool _ownsClient;
   bool _closed = false;
 
   Stream<SseEvent> connect({
@@ -169,25 +180,30 @@ class SseClient {
       request.body = jsonEncode(body);
     }
 
-    final http.StreamedResponse response;
-    try {
-      response = await _http.send(request).timeout(connectTimeout);
-    } on TimeoutException {
-      throw ApiException.network('Sunucu akışı zaman aşımına uğradı.');
-    } on http.ClientException catch (error) {
-      throw ApiException.network('Sunucuya bağlanılamadı: ${error.message}');
-    }
+    final response = await _open(request, connectTimeout);
 
     if (response.statusCode >= 400) {
-      final raw = await response.stream.bytesToString();
-      throw ApiException.fromHttp(response.statusCode, raw);
+      throw ApiException.fromHttp(
+        response.statusCode,
+        await _readErrorBody(response),
+      );
     }
 
     final parser = SseParser();
+    // HTTP akışını kendi denetimimizde tutuyoruz: dinleyici iptal edilirse
+    // `finally` aboneliği kapatır, soket ve denetleyici boşta kalmaz.
+    final chunks = StreamController<String>(sync: true);
+    final subscription = response.stream
+        .transform(utf8.decoder)
+        .timeout(idleTimeout)
+        .listen(
+          chunks.add,
+          onError: chunks.addError,
+          onDone: chunks.close,
+          cancelOnError: true,
+        );
     try {
-      await for (final chunk in response.stream
-          .transform(utf8.decoder)
-          .timeout(idleTimeout)) {
+      await for (final chunk in chunks.stream) {
         if (_closed) {
           return;
         }
@@ -201,6 +217,19 @@ class SseClient {
       throw ApiException.network(
         'Akış ${idleTimeout.inSeconds} saniye boyunca veri göndermedi.',
       );
+    } on http.ClientException catch (error) {
+      throw ApiException.network(
+        'Akış sırasında bağlantı koptu: ${error.message}',
+      );
+    } on SocketException catch (error) {
+      throw ApiException.network(
+        'Akış sırasında bağlantı koptu: ${error.message}',
+      );
+    } finally {
+      await subscription.cancel();
+      if (!chunks.isClosed) {
+        unawaited(chunks.close());
+      }
     }
 
     for (final event in parser.flush()) {
@@ -210,12 +239,44 @@ class SseClient {
     }
   }
 
-  /// İstemciyi kalıcı olarak kapatır (uygulama kapanırken).
+  /// İsteği gönderir; bağlantı/timeout hatalarını [ApiException]'a çevirir.
+  Future<http.StreamedResponse> _open(
+    http.Request request,
+    Duration connectTimeout,
+  ) async {
+    try {
+      return await _http.send(request).timeout(connectTimeout);
+    } on TimeoutException {
+      throw ApiException.network('Sunucu akışı zaman aşımına uğradı.');
+    } on http.ClientException catch (error) {
+      throw ApiException.network('Sunucuya bağlanılamadı: ${error.message}');
+    } on SocketException catch (error) {
+      throw ApiException.network('Sunucuya bağlanılamadı: ${error.message}');
+    }
+  }
+
+  /// 4xx/5xx gövdesini sınırlı süreyle okur (hata zarfı için).
+  Future<String> _readErrorBody(http.StreamedResponse response) async {
+    try {
+      return await response.stream.bytesToString().timeout(_errorBodyTimeout);
+    } on TimeoutException {
+      return '';
+    } on Object {
+      return '';
+    }
+  }
+
+  /// Akış istemcisini kalıcı olarak kapatır (uygulama kapanırken).
+  ///
+  /// Dışarıdan verilen istemci paylaşıldığı için yalnızca bizim oluşturduğumuz
+  /// `http.Client` kapatılır.
   void close() {
     if (_closed) {
       return;
     }
     _closed = true;
-    _http.close();
+    if (_ownsClient) {
+      _http.close();
+    }
   }
 }

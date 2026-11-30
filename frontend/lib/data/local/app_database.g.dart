@@ -3024,8 +3024,38 @@ class $PendingReviewsTable extends PendingReviews
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _attemptsMeta = const VerificationMeta(
+    'attempts',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, flashcardId, quality, reviewedAt];
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+    'attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    flashcardId,
+    quality,
+    reviewedAt,
+    attempts,
+    lastError,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3068,6 +3098,18 @@ class $PendingReviewsTable extends PendingReviews
     } else if (isInserting) {
       context.missing(_reviewedAtMeta);
     }
+    if (data.containsKey('attempts')) {
+      context.handle(
+        _attemptsMeta,
+        attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
     return context;
   }
 
@@ -3093,6 +3135,14 @@ class $PendingReviewsTable extends PendingReviews
         DriftSqlType.dateTime,
         data['${effectivePrefix}reviewed_at'],
       )!,
+      attempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempts'],
+      )!,
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
     );
   }
 
@@ -3107,11 +3157,19 @@ class PendingReview extends DataClass implements Insertable<PendingReview> {
   final String flashcardId;
   final int quality;
   final DateTime reviewedAt;
+
+  /// Kaç kez gönderilmeye çalışıldığı (sonsuz yeniden denemeyi kesmek için).
+  final int attempts;
+
+  /// Son gönderim hatası (jüri/demo sırasında tanılama için).
+  final String? lastError;
   const PendingReview({
     required this.id,
     required this.flashcardId,
     required this.quality,
     required this.reviewedAt,
+    required this.attempts,
+    this.lastError,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3120,6 +3178,10 @@ class PendingReview extends DataClass implements Insertable<PendingReview> {
     map['flashcard_id'] = Variable<String>(flashcardId);
     map['quality'] = Variable<int>(quality);
     map['reviewed_at'] = Variable<DateTime>(reviewedAt);
+    map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
     return map;
   }
 
@@ -3129,6 +3191,10 @@ class PendingReview extends DataClass implements Insertable<PendingReview> {
       flashcardId: Value(flashcardId),
       quality: Value(quality),
       reviewedAt: Value(reviewedAt),
+      attempts: Value(attempts),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
     );
   }
 
@@ -3142,6 +3208,8 @@ class PendingReview extends DataClass implements Insertable<PendingReview> {
       flashcardId: serializer.fromJson<String>(json['flashcardId']),
       quality: serializer.fromJson<int>(json['quality']),
       reviewedAt: serializer.fromJson<DateTime>(json['reviewedAt']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
     );
   }
   @override
@@ -3152,6 +3220,8 @@ class PendingReview extends DataClass implements Insertable<PendingReview> {
       'flashcardId': serializer.toJson<String>(flashcardId),
       'quality': serializer.toJson<int>(quality),
       'reviewedAt': serializer.toJson<DateTime>(reviewedAt),
+      'attempts': serializer.toJson<int>(attempts),
+      'lastError': serializer.toJson<String?>(lastError),
     };
   }
 
@@ -3160,11 +3230,15 @@ class PendingReview extends DataClass implements Insertable<PendingReview> {
     String? flashcardId,
     int? quality,
     DateTime? reviewedAt,
+    int? attempts,
+    Value<String?> lastError = const Value.absent(),
   }) => PendingReview(
     id: id ?? this.id,
     flashcardId: flashcardId ?? this.flashcardId,
     quality: quality ?? this.quality,
     reviewedAt: reviewedAt ?? this.reviewedAt,
+    attempts: attempts ?? this.attempts,
+    lastError: lastError.present ? lastError.value : this.lastError,
   );
   PendingReview copyWithCompanion(PendingReviewsCompanion data) {
     return PendingReview(
@@ -3176,6 +3250,8 @@ class PendingReview extends DataClass implements Insertable<PendingReview> {
       reviewedAt: data.reviewedAt.present
           ? data.reviewedAt.value
           : this.reviewedAt,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
     );
   }
 
@@ -3185,13 +3261,16 @@ class PendingReview extends DataClass implements Insertable<PendingReview> {
           ..write('id: $id, ')
           ..write('flashcardId: $flashcardId, ')
           ..write('quality: $quality, ')
-          ..write('reviewedAt: $reviewedAt')
+          ..write('reviewedAt: $reviewedAt, ')
+          ..write('attempts: $attempts, ')
+          ..write('lastError: $lastError')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, flashcardId, quality, reviewedAt);
+  int get hashCode =>
+      Object.hash(id, flashcardId, quality, reviewedAt, attempts, lastError);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3199,7 +3278,9 @@ class PendingReview extends DataClass implements Insertable<PendingReview> {
           other.id == this.id &&
           other.flashcardId == this.flashcardId &&
           other.quality == this.quality &&
-          other.reviewedAt == this.reviewedAt);
+          other.reviewedAt == this.reviewedAt &&
+          other.attempts == this.attempts &&
+          other.lastError == this.lastError);
 }
 
 class PendingReviewsCompanion extends UpdateCompanion<PendingReview> {
@@ -3207,17 +3288,23 @@ class PendingReviewsCompanion extends UpdateCompanion<PendingReview> {
   final Value<String> flashcardId;
   final Value<int> quality;
   final Value<DateTime> reviewedAt;
+  final Value<int> attempts;
+  final Value<String?> lastError;
   const PendingReviewsCompanion({
     this.id = const Value.absent(),
     this.flashcardId = const Value.absent(),
     this.quality = const Value.absent(),
     this.reviewedAt = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.lastError = const Value.absent(),
   });
   PendingReviewsCompanion.insert({
     this.id = const Value.absent(),
     required String flashcardId,
     required int quality,
     required DateTime reviewedAt,
+    this.attempts = const Value.absent(),
+    this.lastError = const Value.absent(),
   }) : flashcardId = Value(flashcardId),
        quality = Value(quality),
        reviewedAt = Value(reviewedAt);
@@ -3226,12 +3313,16 @@ class PendingReviewsCompanion extends UpdateCompanion<PendingReview> {
     Expression<String>? flashcardId,
     Expression<int>? quality,
     Expression<DateTime>? reviewedAt,
+    Expression<int>? attempts,
+    Expression<String>? lastError,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (flashcardId != null) 'flashcard_id': flashcardId,
       if (quality != null) 'quality': quality,
       if (reviewedAt != null) 'reviewed_at': reviewedAt,
+      if (attempts != null) 'attempts': attempts,
+      if (lastError != null) 'last_error': lastError,
     });
   }
 
@@ -3240,12 +3331,16 @@ class PendingReviewsCompanion extends UpdateCompanion<PendingReview> {
     Value<String>? flashcardId,
     Value<int>? quality,
     Value<DateTime>? reviewedAt,
+    Value<int>? attempts,
+    Value<String?>? lastError,
   }) {
     return PendingReviewsCompanion(
       id: id ?? this.id,
       flashcardId: flashcardId ?? this.flashcardId,
       quality: quality ?? this.quality,
       reviewedAt: reviewedAt ?? this.reviewedAt,
+      attempts: attempts ?? this.attempts,
+      lastError: lastError ?? this.lastError,
     );
   }
 
@@ -3264,6 +3359,12 @@ class PendingReviewsCompanion extends UpdateCompanion<PendingReview> {
     if (reviewedAt.present) {
       map['reviewed_at'] = Variable<DateTime>(reviewedAt.value);
     }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
     return map;
   }
 
@@ -3273,7 +3374,9 @@ class PendingReviewsCompanion extends UpdateCompanion<PendingReview> {
           ..write('id: $id, ')
           ..write('flashcardId: $flashcardId, ')
           ..write('quality: $quality, ')
-          ..write('reviewedAt: $reviewedAt')
+          ..write('reviewedAt: $reviewedAt, ')
+          ..write('attempts: $attempts, ')
+          ..write('lastError: $lastError')
           ..write(')'))
         .toString();
   }
@@ -4869,6 +4972,8 @@ typedef $$PendingReviewsTableCreateCompanionBuilder =
       required String flashcardId,
       required int quality,
       required DateTime reviewedAt,
+      Value<int> attempts,
+      Value<String?> lastError,
     });
 typedef $$PendingReviewsTableUpdateCompanionBuilder =
     PendingReviewsCompanion Function({
@@ -4876,6 +4981,8 @@ typedef $$PendingReviewsTableUpdateCompanionBuilder =
       Value<String> flashcardId,
       Value<int> quality,
       Value<DateTime> reviewedAt,
+      Value<int> attempts,
+      Value<String?> lastError,
     });
 
 class $$PendingReviewsTableFilterComposer
@@ -4904,6 +5011,16 @@ class $$PendingReviewsTableFilterComposer
 
   ColumnFilters<DateTime> get reviewedAt => $composableBuilder(
     column: $table.reviewedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4936,6 +5053,16 @@ class $$PendingReviewsTableOrderingComposer
     column: $table.reviewedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PendingReviewsTableAnnotationComposer
@@ -4962,6 +5089,12 @@ class $$PendingReviewsTableAnnotationComposer
     column: $table.reviewedAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
 }
 
 class $$PendingReviewsTableTableManager
@@ -5001,11 +5134,15 @@ class $$PendingReviewsTableTableManager
                 Value<String> flashcardId = const Value.absent(),
                 Value<int> quality = const Value.absent(),
                 Value<DateTime> reviewedAt = const Value.absent(),
+                Value<int> attempts = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
               }) => PendingReviewsCompanion(
                 id: id,
                 flashcardId: flashcardId,
                 quality: quality,
                 reviewedAt: reviewedAt,
+                attempts: attempts,
+                lastError: lastError,
               ),
           createCompanionCallback:
               ({
@@ -5013,11 +5150,15 @@ class $$PendingReviewsTableTableManager
                 required String flashcardId,
                 required int quality,
                 required DateTime reviewedAt,
+                Value<int> attempts = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
               }) => PendingReviewsCompanion.insert(
                 id: id,
                 flashcardId: flashcardId,
                 quality: quality,
                 reviewedAt: reviewedAt,
+                attempts: attempts,
+                lastError: lastError,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

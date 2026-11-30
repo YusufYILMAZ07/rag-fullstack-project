@@ -16,12 +16,15 @@ class ApiClient {
   ApiClient({required String baseUrl, http.Client? httpClient})
     : baseUrl = AppConfig.normalize(baseUrl),
       _http = httpClient ?? http.Client(),
-      _ownsClient = httpClient == null,
-      _sse = SseClient(httpClient: httpClient ?? http.Client());
+      _ownsClient = httpClient == null {
+    // JSON ve SSE aynı `http.Client` bağlantı havuzunu paylaşır: ikinci bir
+    // soket/istemci açılmaz, kapanış tek yerden yönetilir.
+    _sse = SseClient(httpClient: _http);
+  }
 
   final String baseUrl;
   final http.Client _http;
-  final SseClient _sse;
+  late final SseClient _sse;
 
   /// Dışarıdan istemci verildiyse sahibi çağırandır; biz kapatmayız.
   final bool _ownsClient;
@@ -32,8 +35,7 @@ class ApiClient {
       return;
     }
     _closed = true;
-    // Enjekte edilen istemci hem JSON hem SSE tarafında paylaşılır; iki kez
-    // kapatmamak için yalnızca bir kez `_sse.close()` çağrılır.
+    // `_sse` paylaşılan istemciyi kapatmaz; kapanış sahibi tarafından yapılır.
     _sse.close();
     if (_ownsClient) {
       _http.close();
@@ -81,12 +83,14 @@ class ApiClient {
     try {
       final response = switch (method) {
         'GET' => await _http.get(uri, headers: headers).timeout(timeout),
-        'POST' => await _http
-            .post(uri, headers: headers, body: encoded)
-            .timeout(timeout),
-        'PATCH' => await _http
-            .patch(uri, headers: headers, body: encoded)
-            .timeout(timeout),
+        'POST' =>
+          await _http
+              .post(uri, headers: headers, body: encoded)
+              .timeout(timeout),
+        'PATCH' =>
+          await _http
+              .patch(uri, headers: headers, body: encoded)
+              .timeout(timeout),
         'DELETE' => await _http.delete(uri, headers: headers).timeout(timeout),
         _ => throw ArgumentError('Desteklenmeyen HTTP metodu: $method'),
       };
@@ -197,9 +201,7 @@ class ApiClient {
   // -------------------------------------------------------------------------
 
   Future<List<PdfDocument>> listDocuments(String courseId) async {
-    final raw = _list(
-      await _send('GET', '/api/courses/$courseId/documents'),
-    );
+    final raw = _list(await _send('GET', '/api/courses/$courseId/documents'));
     return raw
         .whereType<Map<String, dynamic>>()
         .map(PdfDocument.fromJson)
@@ -226,7 +228,9 @@ class ApiClient {
     }
     try {
       final streamed = await _http.send(request).timeout(timeout);
-      final response = await http.Response.fromStream(streamed);
+      final response = await http.Response.fromStream(
+        streamed,
+      ).timeout(timeout);
       if (response.statusCode >= 400) {
         throw ApiException.fromHttp(
           response.statusCode,
@@ -327,7 +331,8 @@ class ApiClient {
       return ExportFile(
         filename: filename,
         bytes: response.bodyBytes,
-        mimeType: response.headers['content-type'] ?? 'application/octet-stream',
+        mimeType:
+            response.headers['content-type'] ?? 'application/octet-stream',
       );
     } on ApiException {
       rethrow;
@@ -453,9 +458,7 @@ class ApiClient {
   }
 
   Future<List<Flashcard>> courseFlashcards(String courseId) async {
-    final raw = _list(
-      await _send('GET', '/api/courses/$courseId/flashcards'),
-    );
+    final raw = _list(await _send('GET', '/api/courses/$courseId/flashcards'));
     return raw
         .whereType<Map<String, dynamic>>()
         .map(Flashcard.fromJson)
@@ -491,7 +494,6 @@ class ApiClient {
     );
     return ReviewResult.fromJson(_map(raw));
   }
-
 
   static String? filenameFromDisposition(String? header) {
     if (header == null || header.isEmpty) {

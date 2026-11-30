@@ -38,13 +38,7 @@ void main() {
 
     test('keyfi parça sınırlarında olayı tamamlar', () {
       final parser = SseParser();
-      const chunks = [
-        'ev',
-        'ent: tok',
-        'en\ndata: {"text":"a',
-        'b"}\n',
-        '\n',
-      ];
+      const chunks = ['ev', 'ent: tok', 'en\ndata: {"text":"a', 'b"}\n', '\n'];
 
       final events = <SseEvent>[];
       for (final chunk in chunks) {
@@ -77,6 +71,34 @@ void main() {
       final events = parser.feed('data: {bozuk\n\n');
 
       expect(events.single.json, isNull);
+    });
+
+    test('flush() tampondaki yarım kalan olayı kaybetmeden yayınlar', () {
+      final parser = SseParser();
+
+      expect(parser.feed('event: done\ndata: {"ok":true}'), isEmpty);
+
+      final events = parser.flush();
+      expect(events, hasLength(1));
+      expect(events.single.event, 'done');
+      expect(events.single.json?['ok'], true);
+    });
+
+    test('flush() çok satırlı data tamponunu tek olayda birleştirir', () {
+      final parser = SseParser();
+
+      parser.feed('data: bir\ndata: iki');
+      final events = parser.flush();
+
+      expect(events, hasLength(1));
+      expect(events.single.data, 'bir\niki');
+    });
+
+    test('flush() boş tamponda olay üretmez', () {
+      final parser = SseParser();
+      parser.feed('data: tamam\n\n');
+
+      expect(parser.flush(), isEmpty);
     });
   });
 
@@ -128,7 +150,9 @@ void main() {
       final sse = SseClient(httpClient: client);
 
       await expectLater(
-        sse.connect(uri: Uri.parse('http://test.local/api/documents/yok/status')),
+        sse.connect(
+          uri: Uri.parse('http://test.local/api/documents/yok/status'),
+        ),
         emitsError(
           isA<ApiException>()
               .having((error) => error.statusCode, 'statusCode', 404)
@@ -164,6 +188,72 @@ void main() {
 
       await controller.close();
       sse.close();
+    });
+    test(
+      'akış ortasında ağ kopmasını ApiException.network olarak sarar',
+      () async {
+        final controller = StreamController<List<int>>();
+        final client = MockClient.streaming(
+          (request, bodyStream) async =>
+              http.StreamedResponse(controller.stream, 200),
+        );
+        final sse = SseClient(httpClient: client);
+        final events = <SseEvent>[];
+        Object? failure;
+        final finished = Completer<void>();
+
+        sse
+            .connect(uri: Uri.parse('http://test.local/stream'))
+            .listen(
+              events.add,
+              onError: (Object error) {
+                failure = error;
+                if (!finished.isCompleted) {
+                  finished.complete();
+                }
+              },
+              onDone: () {
+                if (!finished.isCompleted) {
+                  finished.complete();
+                }
+              },
+            );
+
+        controller.add(utf8.encode('data: ilk\n\n'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        controller.addError(http.ClientException('Bağlantı koptu'));
+        await finished.future.timeout(const Duration(seconds: 2));
+
+        expect(events, hasLength(1));
+        expect(failure, isA<ApiException>());
+        final error = failure! as ApiException;
+        expect(error.isNetworkError, isTrue);
+        expect(error.message, contains('koptu'));
+
+        await controller.close();
+        sse.close();
+      },
+    );
+
+    test('close() dışarıdan verilen istemciyi kapatmaz', () async {
+      var requests = 0;
+      final client = MockClient((request) async {
+        requests += 1;
+        return http.Response('data: {}\n\n', 200);
+      });
+      final sse = SseClient(httpClient: client)..close();
+
+      // `close()` sonrası yeni bağlantı reddedilir ama dış istemci hâlâ
+      // kullanılabilir olmalı (sahibi çağırandır).
+      await expectLater(
+        sse.connect(uri: Uri.parse('http://test.local/stream')).toList(),
+        throwsA(isA<ApiException>()),
+      );
+      expect(
+        (await client.get(Uri.parse('http://test.local/ping'))).statusCode,
+        200,
+      );
+      expect(requests, 1);
     });
   });
 }

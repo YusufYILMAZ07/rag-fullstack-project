@@ -5,13 +5,16 @@ Girdi dosyaları ``benchmarks/benchmark_retrieval.py`` ve
 
 * ``docs/benchmark_report.md`` — tez metnine taşınabilir Türkçe rapor
 * ``docs/benchmark_tables.tex`` — ``booktabs`` tabloları (LaTeX)
+* ``docs/charts/*.png`` — ``--charts`` verilirse karşılaştırma grafikleri
+  (``matplotlib`` kurulu değilse uyarı verilir, rapor üretimi sürer)
 
 Kullanım::
 
     cd backend
     .venv/bin/python -m benchmarks.benchmark_retrieval --mock
     .venv/bin/python -m benchmarks.benchmark_e2e --mock
-    .venv/bin/python -m benchmarks.generate_report
+    .venv/bin/python -m benchmarks.generate_report            # rapor + LaTeX
+    .venv/bin/python -m benchmarks.generate_report --charts   # + PNG grafikler
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ DEFAULT_RETRIEVAL = RESULTS_DIR / "retrieval.json"
 DEFAULT_E2E = RESULTS_DIR / "e2e.json"
 DEFAULT_MARKDOWN = DOCS_DIR / "benchmark_report.md"
 DEFAULT_LATEX = DOCS_DIR / "benchmark_tables.tex"
+DEFAULT_CHARTS_DIR = DOCS_DIR / "charts"
 
 
 def load_results(path: Path | str, *, label: str) -> dict[str, Any] | None:
@@ -317,6 +321,7 @@ def render_markdown(
             ".venv/bin/python -m benchmarks.benchmark_retrieval --mock",
             ".venv/bin/python -m benchmarks.benchmark_e2e --mock",
             ".venv/bin/python -m benchmarks.generate_report",
+            ".venv/bin/python -m benchmarks.generate_report --charts  # PNG grafikler",
             "",
             "# Gerçek modeller (Ollama: bge-m3 + qwen2.5:3b):",
             ".venv/bin/python -m benchmarks.benchmark_retrieval --live",
@@ -429,6 +434,149 @@ def render_latex(
     return "\n".join(lines)
 
 
+def _matplotlib_pyplot() -> Any | None:
+    """``matplotlib`` varsa (Agg arka ucuyla) pyplot modülünü döndürür."""
+    try:
+        import matplotlib
+    except ImportError:
+        return None
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    return plt
+
+
+def _grouped_bars(
+    axis: Any,
+    configs: Sequence[dict[str, Any]],
+    mode: str,
+    *,
+    value_of: Any,
+) -> None:
+    """Yöntem × parçalama ayarı için gruplanmış çubuk çizer."""
+    width = 0.8 / max(len(METHODS), 1)
+    for index, method in enumerate(METHODS):
+        values = [value_of(config, method) for config in configs]
+        positions = [position + index * width for position in range(len(configs))]
+        axis.bar(positions, values, width=width, label=method_label(method, mode))
+    axis.set_xticks(
+        [
+            position + width * (len(METHODS) - 1) / 2
+            for position in range(len(configs))
+        ]
+    )
+    axis.set_xticklabels(
+        [f"{config.get('chunk_size')}/{config.get('chunk_overlap')}" for config in configs]
+    )
+
+
+def render_charts(
+    retrieval: dict[str, Any],
+    e2e: dict[str, Any] | None,
+    out_dir: Path | str = DEFAULT_CHARTS_DIR,
+) -> list[Path]:
+    """Getirim ve uçtan uca metrikleri PNG grafiklere çevirir.
+
+    ``matplotlib`` kurulu değilse yalnızca uyarı yazıp boş liste döndürür;
+    Markdown/LaTeX üretimi bundan etkilenmez.
+    """
+    plt = _matplotlib_pyplot()
+    if plt is None:
+        print(
+            "UYARI: matplotlib kurulu değil; --charts atlandı "
+            "(kurulum: .venv/bin/pip install matplotlib).",
+            file=sys.stderr,
+        )
+        return []
+
+    configs = retrieval.get("configs") or []
+    if not configs:
+        print("UYARI: Grafik için getirim yapılandırması yok.", file=sys.stderr)
+        return []
+
+    target_dir = Path(out_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    mode = retrieval.get("mode") or "mock"
+    charts: list[Path] = []
+
+    def metric_of(config: dict[str, Any], method: str, key: str) -> float:
+        metrics = (config.get("methods") or {}).get(method) or {}
+        return float(metrics.get(key) or 0.0)
+
+    figure, axes = plt.subplots(1, 3, figsize=(13, 4.4))
+    for axis, (key, title) in zip(
+        axes,
+        (("recall_at_5", "Recall@5"), ("mrr", "MRR"), ("ndcg_at_5", "nDCG@5")),
+        strict=False,
+    ):
+        _grouped_bars(
+            axis,
+            configs,
+            mode,
+            value_of=lambda config, method, k=key: metric_of(config, method, k),
+        )
+        axis.set_title(title)
+        axis.set_ylim(0.0, 1.0)
+    axes[0].set_ylabel("skor")
+    handles, labels = axes[0].get_legend_handles_labels()
+    figure.legend(handles, labels, loc="lower center", ncol=len(METHODS))
+    figure.suptitle(f"Getirim metrikleri — {_mode_text(mode)}")
+    figure.tight_layout(rect=(0.0, 0.07, 1.0, 0.94))
+    metrics_chart = target_dir / "retrieval_metrics.png"
+    figure.savefig(metrics_chart, dpi=150)
+    plt.close(figure)
+    charts.append(metrics_chart)
+
+    figure, axis = plt.subplots(figsize=(8, 4.4))
+    _grouped_bars(
+        axis,
+        configs,
+        mode,
+        value_of=lambda config, method: metric_of(config, method, "avg_latency_ms"),
+    )
+    axis.set_ylabel("ortalama gecikme (ms)")
+    axis.set_title(f"Getirim gecikmesi — {_mode_text(mode)}")
+    axis.legend()
+    figure.tight_layout()
+    latency_chart = target_dir / "retrieval_latency.png"
+    figure.savefig(latency_chart, dpi=150)
+    plt.close(figure)
+    charts.append(latency_chart)
+
+    if e2e:
+        summary = e2e.get("summary") or {}
+        rows = [
+            ("citation_accuracy", "Atıf doğruluğu"),
+            ("citation_precision", "Atıf kesinliği"),
+            ("citation_recall", "Atıf geri çağırma"),
+            ("keyword_coverage", "Anahtar kelime"),
+            ("refusal_accuracy", "Reddetme"),
+            ("hallucination_rate", "Uydurma"),
+        ]
+        values = [float(summary.get(key) or 0.0) for key, _ in rows]
+        figure, axis = plt.subplots(figsize=(9, 4.4))
+        axis.bar([label for _, label in rows], values, color="#4c72b0")
+        for position, value in enumerate(values):
+            axis.text(
+                position,
+                value + 0.02,
+                f"{value * 100:.0f}%",
+                ha="center",
+                fontsize=8,
+            )
+        axis.set_ylim(0.0, 1.1)
+        axis.set_ylabel("oran")
+        axis.set_title(f"Uçtan uca yanıt/atıf kalitesi — {_mode_text(e2e.get('mode'))}")
+        figure.tight_layout()
+        quality_chart = target_dir / "e2e_quality.png"
+        figure.savefig(quality_chart, dpi=150)
+        plt.close(figure)
+        charts.append(quality_chart)
+
+    return charts
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -442,6 +590,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--latex", type=Path, default=DEFAULT_LATEX, help="LaTeX tablo çıktısı"
+    )
+    parser.add_argument(
+        "--charts",
+        action="store_true",
+        help="matplotlib kuruluysa PNG karşılaştırma grafikleri üret (yoksa uyarır)",
+    )
+    parser.add_argument(
+        "--charts-dir",
+        type=Path,
+        default=DEFAULT_CHARTS_DIR,
+        help="Grafik çıktı klasörü (varsayılan: docs/charts)",
     )
     args = parser.parse_args(argv)
 
@@ -462,6 +621,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text + "\n", encoding="utf-8")
         print(f"{label}: {path}")
+    if args.charts:
+        for chart in render_charts(retrieval, e2e, args.charts_dir):
+            print(f"Grafik: {chart}")
     return 0
 
 

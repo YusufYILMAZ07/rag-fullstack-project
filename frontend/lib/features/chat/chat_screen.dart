@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,13 +27,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   StreamSubscription<ChatStreamEvent>? _subscription;
   String? _sessionId;
   bool _streaming = false;
-  String _draft = '';
+
+  /// Akan yanıt metni; her token'da yalnızca aktif balon yeniden çizilir.
+  final ValueNotifier<String> _draft = ValueNotifier<String>('');
   List<Citation> _citations = const [];
   String? _error;
 
   @override
   void dispose() {
     _subscription?.cancel();
+    _draft.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -45,20 +49,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
     if (!ref.read(syncControllerProvider).online) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sohbet için sunucu bağlantısı gerekli.'),
-        ),
+        const SnackBar(content: Text('Sohbet için sunucu bağlantısı gerekli.')),
       );
       return;
     }
+    await _subscription?.cancel();
+    _subscription = null;
     _input.clear();
+    _draft.value = '';
     setState(() {
       _streaming = true;
-      _draft = '';
       _citations = const [];
       _error = null;
     });
-    _scrollToBottom();
+    _scrollToBottom(force: true);
 
     _subscription = ref
         .read(chatRepositoryProvider)
@@ -78,7 +82,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               case final ChatCitationsEvent citations:
                 setState(() => _citations = citations.citations);
               case final ChatTokenEvent token:
-                setState(() => _draft += token.text);
+                _draft.value += token.text;
                 _scrollToBottom();
               case final ChatDoneEvent done:
                 if (done.sessionId.isNotEmpty) {
@@ -92,6 +96,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   _error = error.message;
                   _streaming = false;
                 });
+                _restoreInput(question);
             }
           },
           onError: (Object error) {
@@ -104,6 +109,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ? error.message
                   : 'Yanıt alınamadı: $error';
             });
+            _restoreInput(question);
           },
           onDone: () {
             if (!mounted) {
@@ -111,12 +117,44 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             }
             setState(() {
               _streaming = false;
-              _draft = '';
               _citations = const [];
             });
+            _draft.value = '';
             _scrollToBottom();
           },
         );
+  }
+
+  /// Ağ/sunucu hatasında kullanıcının sorusunu giriş kutusuna geri koyar.
+  void _restoreInput(String question) {
+    if (_input.text.trim().isNotEmpty) {
+      // Kullanıcı bu arada yeni bir şey yazdıysa üzerine yazma.
+      return;
+    }
+    _input.text = question;
+    _input.selection = TextSelection.collapsed(offset: question.length);
+  }
+
+  /// Akan yanıtı kullanıcı isteğiyle durdurur; yarım yanıt kaydedilmez.
+  Future<void> _stopStreaming() async {
+    final subscription = _subscription;
+    _subscription = null;
+    await subscription?.cancel();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _streaming = false;
+      _citations = const [];
+    });
+    _draft.value = '';
+    final course = ref.read(selectedCourseProvider);
+    if (course != null) {
+      ref.invalidate(chatHistoryProvider(course.id));
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Yanıt akışı durduruldu.')));
   }
 
   Future<void> _clearHistory(Course course) async {
@@ -133,7 +171,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
     final messenger = ScaffoldMessenger.of(context);
     try {
+      await _subscription?.cancel();
+      _subscription = null;
       await ref.read(chatRepositoryProvider).clear(course.id);
+      if (!mounted) {
+        return;
+      }
+      // Oturum kimliği sıfırlanır; yeni sorular temiz bir oturum açar.
+      setState(() {
+        _sessionId = null;
+        _streaming = false;
+        _citations = const [];
+        _error = null;
+      });
+      _draft.value = '';
       ref.invalidate(chatHistoryProvider(course.id));
       messenger.showSnackBar(
         const SnackBar(content: Text('Sohbet geçmişi temizlendi.')),
@@ -142,18 +193,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       messenger.showSnackBar(
         SnackBar(content: Text('Geçmiş temizlenemedi: ${error.message}')),
       );
+    } on Object catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Geçmiş temizlenemedi: $error')),
+      );
     }
   }
 
-  void _scrollToBottom() {
+  /// Listenin en altına yakın mı? (küçük tolerans: 80 px)
+  bool _isNearBottom() {
+    if (!_scroll.hasClients) {
+      return true;
+    }
+    final position = _scroll.position;
+    return position.maxScrollExtent - position.pixels < 80;
+  }
+
+  /// Akış sırasında yalnızca kullanıcı zaten en alttaysa kaydırır; `force`
+  /// ile yeni soru gönderiminde her zaman en alta iner.
+  void _scrollToBottom({bool force = false}) {
+    if (!force && !_isNearBottom()) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(
-          _scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-        );
+      if (!mounted || !_scroll.hasClients) {
+        return;
       }
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
     });
   }
 
@@ -230,7 +300,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   itemBuilder: (context, index) {
                     if (_streaming && index == turns.length) {
                       return _StreamingBubble(
-                        content: _draft,
+                        draft: _draft,
                         citations: _citations,
                       );
                     }
@@ -289,19 +359,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              FilledButton(
-                onPressed: online && !_streaming ? () => _send(course) : null,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.all(16),
-                  shape: const CircleBorder(),
+              if (_streaming)
+                FilledButton.icon(
+                  onPressed: _stopStreaming,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: theme.colorScheme.errorContainer,
+                    foregroundColor: theme.colorScheme.onErrorContainer,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 16,
+                    ),
+                  ),
+                  icon: const Icon(Icons.stop_rounded, size: 20),
+                  label: const Text('Durdur'),
+                )
+              else
+                FilledButton(
+                  onPressed: online ? () => _send(course) : null,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.all(16),
+                    shape: const CircleBorder(),
+                  ),
+                  child: const Icon(Icons.send_rounded, size: 20),
                 ),
-                child: _streaming
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.send_rounded, size: 20),
-              ),
             ],
           ),
         ),
@@ -367,7 +447,10 @@ class _MessageBubble extends StatelessWidget {
             if (!isUser && turn.citations.isNotEmpty)
               _CitationList(citations: turn.citations),
             const SizedBox(height: 6),
-            Text(formatRelative(turn.createdAt), style: theme.textTheme.labelSmall),
+            Text(
+              formatRelative(turn.createdAt),
+              style: theme.textTheme.labelSmall,
+            ),
           ],
         ),
       ),
@@ -376,9 +459,11 @@ class _MessageBubble extends StatelessWidget {
 }
 
 class _StreamingBubble extends StatelessWidget {
-  const _StreamingBubble({required this.content, required this.citations});
+  const _StreamingBubble({required this.draft, required this.citations});
 
-  final String content;
+  /// Yalnızca bu `ValueListenable` dinlenir: her token'da tüm sohbet listesi
+  /// değil, sadece aktif yanıt balonu yeniden çizilir.
+  final ValueListenable<String> draft;
   final List<Citation> citations;
 
   @override
@@ -421,28 +506,36 @@ class _StreamingBubble extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            if (content.isEmpty)
-              Row(
-                children: [
-                  const SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+            ValueListenableBuilder<String>(
+              valueListenable: draft,
+              builder: (context, content, _) {
+                if (content.isEmpty) {
+                  return Row(
+                    children: [
+                      const SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Kaynaklar taranıyor…',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  );
+                }
+                return MarkdownBody(
+                  data: content,
+                  selectable: true,
+                  styleSheet: MarkdownStyleSheet(
+                    p: theme.textTheme.bodyMedium,
+                    h1: theme.textTheme.titleLarge,
+                    h2: theme.textTheme.titleMedium,
+                    h3: theme.textTheme.titleSmall,
                   ),
-                  const SizedBox(width: 10),
-                  Text('Kaynaklar taranıyor…', style: theme.textTheme.bodySmall),
-                ],
-              )
-            else
-              MarkdownBody(
-                data: content,
-                selectable: true,
-                styleSheet: MarkdownStyleSheet(
-                  p: theme.textTheme.bodyMedium,
-                  h1: theme.textTheme.titleLarge,
-                  h2: theme.textTheme.titleMedium,
-                  h3: theme.textTheme.titleSmall,
-                ),
-              ),
+                );
+              },
+            ),
             if (citations.isNotEmpty) _CitationList(citations: citations),
             const SizedBox(height: 6),
             Row(
@@ -461,6 +554,7 @@ class _StreamingBubble extends StatelessWidget {
     );
   }
 }
+
 class _CitationList extends StatelessWidget {
   const _CitationList({required this.citations});
 
@@ -565,4 +659,3 @@ class _CitationCard extends StatelessWidget {
     );
   }
 }
-

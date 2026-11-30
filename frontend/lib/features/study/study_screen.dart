@@ -6,6 +6,7 @@ import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/sync_controller.dart';
 import '../common/widgets/empty_state.dart';
+import '../common/widgets/error_card.dart';
 import 'widgets/flashcard_view.dart';
 import 'widgets/quiz_view.dart';
 
@@ -38,12 +39,10 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
       );
     }
 
-    final cards =
-        ref.watch(flashcardsProvider(course.id)).valueOrNull ??
-        const <Flashcard>[];
-    final questions =
-        ref.watch(quizProvider(course.id)).valueOrNull ??
-        const <QuizQuestion>[];
+    final cardsAsync = ref.watch(flashcardsProvider(course.id));
+    final quizAsync = ref.watch(quizProvider(course.id));
+    final cards = cardsAsync.valueOrNull ?? const <Flashcard>[];
+    final questions = quizAsync.valueOrNull ?? const <QuizQuestion>[];
     final due = cards.where((card) => card.isDue()).length;
     final theme = Theme.of(context);
 
@@ -109,7 +108,21 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
           ),
         ),
         Expanded(
-          child: _mode == _StudyMode.cards
+          child: cardsAsync.hasError || quizAsync.hasError
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  children: [
+                    ErrorCard(
+                      title: 'Çalışma seti yüklenemedi',
+                      message: asyncErrorText(
+                        cardsAsync.error ?? quizAsync.error,
+                      ),
+                      onRetry: () => _refresh(course.id),
+                    ),
+                  ],
+                )
+              : _mode == _StudyMode.cards
               ? FlashcardView(courseId: course.id)
               : QuizView(courseId: course.id),
         ),
@@ -119,6 +132,9 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
 
   Future<void> _refresh(String courseId) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Akış hatası bir sonraki dinlemede temizlenebilsin diye yeniden kurulur.
+    ref.invalidate(flashcardsProvider(courseId));
+    ref.invalidate(quizProvider(courseId));
     try {
       await ref.read(studyRepositoryProvider).refresh(courseId);
     } on ApiException catch (error) {
@@ -149,13 +165,12 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
       ref.invalidate(quizProvider(course.id));
       ref.invalidate(pendingReviewsProvider);
       setState(() => _mode = _StudyMode.cards);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Çalışma seti hazır.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Çalışma seti hazır.')));
     }
   }
 }
-
 
 class _GenerateStudyDialog extends ConsumerStatefulWidget {
   const _GenerateStudyDialog({required this.course});

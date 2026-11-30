@@ -62,11 +62,7 @@ class SyncController extends Notifier<SyncState> {
       final api = ref.read(apiClientProvider);
       final alive = await api.isAlive();
       if (!alive) {
-        _emit(
-          online: false,
-          checking: false,
-          lastCheckedAt: DateTime.now(),
-        );
+        _emit(online: false, checking: false, lastCheckedAt: DateTime.now());
         return;
       }
       var health = state.health;
@@ -87,10 +83,24 @@ class SyncController extends Notifier<SyncState> {
       );
       if (wasOffline) {
         ref.invalidate(healthProvider);
+      }
+      // Yalnızca çevrimiçi olunurken: kuyrukta bekleyen puan varsa her zaman
+      // gönderilir (yalnızca "az önce çevrimdışıydık" durumuna bağlı değil).
+      final pending = await _pendingCount();
+      if (pending > 0) {
         await syncPendingReviews();
       }
     } finally {
       _busy = false;
+    }
+  }
+
+  /// Yerel kuyruktaki bekleyen tekrar sayısı; okunamazsa 0.
+  Future<int> _pendingCount() async {
+    try {
+      return await ref.read(studyRepositoryProvider).pendingCount();
+    } on Object {
+      return 0;
     }
   }
 
@@ -108,10 +118,18 @@ class SyncController extends Notifier<SyncState> {
         lastCheckedAt: DateTime.now(),
       );
       return synced;
-    } on Object {
-      _emit(syncing: false);
+    } on Object catch (error) {
+      // Hata yutulmaz: durum çubuğu ve arayüz `state.error` üzerinden gösterir.
+      _emit(syncing: false, error: _errorText(error));
       return 0;
     }
+  }
+
+  static String _errorText(Object error) {
+    if (error is ApiException) {
+      return 'Bekleyen tekrarlar gönderilemedi: ${error.message}';
+    }
+    return 'Bekleyen tekrarlar gönderilemedi: $error';
   }
 
   void _emit({

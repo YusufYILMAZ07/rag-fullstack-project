@@ -5,6 +5,7 @@ import '../../core/network/api_exception.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../common/widgets/empty_state.dart';
+import '../common/widgets/error_card.dart';
 import 'widgets/course_card.dart';
 import 'widgets/course_form_dialog.dart';
 import 'widgets/health_summary_card.dart';
@@ -68,7 +69,25 @@ class CoursesScreen extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
             sliver: SliverToBoxAdapter(child: HealthSummaryCard()),
           ),
-          if (coursesAsync.isLoading && courses.isEmpty)
+          if (coursesAsync.hasError)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              sliver: SliverToBoxAdapter(
+                child: ErrorCard(
+                  title: 'Dersler yüklenemedi',
+                  message:
+                      '${asyncErrorText(coursesAsync.error)} Yerel önbellek '
+                      'boş görünüyor; bağlantı gelince yeniden deneyin.',
+                  onRetry: () => _retry(context, ref),
+                  secondaryAction: OutlinedButton.icon(
+                    onPressed: () => _create(context),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Yeni Ders'),
+                  ),
+                ),
+              ),
+            )
+          else if (coursesAsync.isLoading && courses.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
               child: Center(child: CircularProgressIndicator()),
@@ -79,15 +98,10 @@ class CoursesScreen extends ConsumerWidget {
                 height: 340,
                 child: EmptyState(
                   icon: Icons.library_books_outlined,
-                  title: coursesAsync.hasError
-                      ? 'Sunucuya ulaşılamıyor'
-                      : 'Henüz ders yok',
-                  message: coursesAsync.hasError
-                      ? 'Backend çalışmıyor olabilir. Çevrimdışıyken yerel '
-                            'önbellekteki dersler görünür; bağlantı gelince '
-                            'yeniden deneyin.'
-                      : 'İlk dersini oluştur, PDF yükle ve yapay zekâ destekli '
-                            'notlarla çalışmaya başla.',
+                  title: 'Henüz ders yok',
+                  message:
+                      'İlk dersini oluştur, PDF yükle ve yapay zekâ destekli '
+                      'notlarla çalışmaya başla.',
                   action: FilledButton.icon(
                     onPressed: () => _create(context),
                     icon: const Icon(Icons.add_rounded, size: 18),
@@ -124,6 +138,19 @@ class CoursesScreen extends ConsumerWidget {
     } on ApiException catch (error) {
       messenger.showSnackBar(
         SnackBar(content: Text('Dersler yenilenemedi: ${error.message}')),
+      );
+    }
+  }
+
+  /// Hata kartının birincil aksiyonu: sağlayıcıyı tazeleyip yeniden dener.
+  Future<void> _retry(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    ref.invalidate(coursesProvider);
+    try {
+      await ref.read(courseRepositoryProvider).refresh();
+    } on ApiException catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Dersler hâlâ yüklenemiyor: ${error.message}')),
       );
     }
   }
