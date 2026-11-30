@@ -32,6 +32,8 @@ from .llm_service import OllamaLlm
 logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[dict[str, Any]], Awaitable[None]]
+#: Nihai not üretilirken her LLM parçasını istemciye ileten geri çağrı.
+TokenCallback = Callable[[str], Awaitable[None]]
 
 _SOURCES_HEADING_RE = re.compile(r"(?im)^#{1,6}\s*Kaynaklar\s*$")
 
@@ -169,6 +171,7 @@ class NoteService:
         document_ids: Sequence[str] | None = None,
         title: str | None = None,
         on_progress: ProgressCallback | None = None,
+        on_token: TokenCallback | None = None,
     ) -> GeneratedNote:
         started = time.perf_counter()
         settings = self._settings
@@ -204,7 +207,7 @@ class NoteService:
             await self._progress(
                 on_progress, stage="final", message="Not yazılıyor", progress=0.6
             )
-            markdown = await self._llm.chat(
+            markdown = await self._final_note(
                 build_final_note_messages(
                     source=source,
                     note_format=note_format,
@@ -212,7 +215,7 @@ class NoteService:
                     course_name=course_name,
                     title=resolved_title,
                 ),
-                temperature=0.2,
+                on_token=on_token,
             )
         else:
             units = await self._condense_units(
@@ -229,7 +232,7 @@ class NoteService:
             await self._progress(
                 on_progress, stage="final", message="Nihai not yazılıyor", progress=0.92
             )
-            markdown = await self._llm.chat(
+            markdown = await self._final_note(
                 build_final_note_messages(
                     source=condensed,
                     note_format=note_format,
@@ -237,7 +240,7 @@ class NoteService:
                     course_name=course_name,
                     title=resolved_title,
                 ),
-                temperature=0.2,
+                on_token=on_token,
             )
 
         sources = _collect_sources(ordered)
@@ -473,6 +476,53 @@ class NoteService:
                 last_error = exc
                 logger.warning("%s başarısız (deneme %d/2): %s", what, attempt, exc)
         raise UpstreamError(f"{what} tamamlanamadı: {last_error}")
+
+    async def _final_note(
+        self, messages: list[dict[str, str]], *, on_token: TokenCallback | None
+    ) -> str:
+        """Nihai notu üretir; ``on_token`` verilmişse parçaları gerçek zamanlı iletir."""
+        if on_token is None:
+            return await self._chat_with_retry(
+                messages, temperature=0.2, what="Nihai ders notu"
+            )
+        return await self._stream_final_note(messages, on_token=on_token)
+
+    async def _stream_final_note(
+        self, messages: list[dict[str, str]], *, on_token: TokenCallback
+    ) -> str:
+        """Son çağrıyı ``stream=true`` ile yapar ve her parçayı anında yayınlar.
+
+        İlk parça gönderildikten sonra yeniden deneme yapılmaz: aksi hâlde aynı
+        metin istemciye iki kez akar. Parça gitmeden oluşan hatalar bir kez
+        yeniden denenir (``_chat_with_retry`` ile aynı politika).
+        """
+        last_error: Exception | None = None
+        for attempt in range(1, 3):
+            chunks: list[str] = []
+            try:
+                async for delta in self._llm.stream_chat(messages, temperature=0.2):
+                    if not delta:
+                        continue
+                    chunks.append(delta)
+                    await on_token(delta)
+            except Exception as exc:
+                last_error = exc
+                logger.warning(
+                    "Nihai not akışı başarısız (deneme %d/2): %s", attempt, exc
+                )
+                if chunks:
+                    raise UpstreamError(
+                        "Nihai ders notu akışı yarıda kesildi; eksik not kaydedilmedi."
+                    ) from exc
+                continue
+
+            text = "".join(chunks).strip()
+            if text:
+                return text
+            last_error = UpstreamError("Model boş bir ders notu üretti.")
+            logger.warning("Nihai not akışı boş yanıt döndürdü (deneme %d/2)", attempt)
+
+        raise UpstreamError(f"Nihai ders notu tamamlanamadı: {last_error}")
 
     async def _reduce_all(
         self, summaries: Sequence[str], *, on_progress: ProgressCallback | None

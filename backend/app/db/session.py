@@ -11,7 +11,7 @@ import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -23,6 +23,13 @@ from ..core.config import get_settings
 from .base import Base
 
 logger = logging.getLogger(__name__)
+
+#: Mevcut veritabanlarında ``create_all`` yeni indeks eklemez; not bağlantıları
+#: (not → kart/soru) sık sorgulandığı için indeksler ayrıca idempotent kurulur.
+_INDEX_STATEMENTS = (
+    "CREATE INDEX IF NOT EXISTS ix_flashcards_note_id ON flashcards (note_id)",
+    "CREATE INDEX IF NOT EXISTS ix_quiz_questions_note_id ON quiz_questions (note_id)",
+)
 
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
@@ -71,6 +78,8 @@ async def init_db() -> None:
     engine = get_engine()
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
+        for statement in _INDEX_STATEMENTS:
+            await connection.execute(text(statement))
     logger.info("SQLite şeması hazır (%d tablo)", len(Base.metadata.tables))
 
 

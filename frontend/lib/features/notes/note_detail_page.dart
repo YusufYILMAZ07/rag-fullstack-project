@@ -151,15 +151,27 @@ class _NoteDetailPageState extends ConsumerState<NoteDetailPage> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final file = await ref.read(noteRepositoryProvider).export(_note, format);
+      if (!mounted) {
+        return;
+      }
       final path = await saveExportFile(file);
+      if (!mounted) {
+        return;
+      }
       if (path != null) {
         messenger.showSnackBar(SnackBar(content: Text('Kaydedildi: $path')));
       }
     } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
       messenger.showSnackBar(
         SnackBar(content: Text('Dışa aktarma başarısız: ${error.message}')),
       );
     } on Object {
+      if (!mounted) {
+        return;
+      }
       messenger.showSnackBar(
         const SnackBar(content: Text('Dosya kaydedilemedi.')),
       );
@@ -184,10 +196,17 @@ class _NoteDetailPageState extends ConsumerState<NoteDetailPage> {
     final navigator = Navigator.of(context);
     try {
       await ref.read(noteRepositoryProvider).delete(_note);
+      // Silme sırasında sayfa kapanmış olabilir; `pop`/`SnackBar` güvenli değil.
+      if (!mounted) {
+        return;
+      }
       ref.invalidate(notesProvider(widget.courseId));
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Text('Not silindi.')));
     } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
       messenger.showSnackBar(
         SnackBar(content: Text('Not silinemedi: ${error.message}')),
       );

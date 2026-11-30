@@ -43,6 +43,16 @@ def settings(isolated_data_dir: Path):
     return get_settings()
 
 
+@pytest.fixture(autouse=True)
+def reset_ollama_model_cache() -> Iterator[None]:
+    """Ollama model listesi TTL önbelleğinin testler arasında sızmasını önler."""
+    from app.services.ollama import clear_model_cache
+
+    clear_model_cache()
+    yield
+    clear_model_cache()
+
+
 class FakeVectorStore:
     """ChromaDB yerine sayaç tutan sahte vektör deposu (API testleri)."""
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -216,8 +217,6 @@ async def test_map_units_treats_empty_marker_as_no_summary(settings) -> None:
         )
 
 
-
-
 async def test_reduce_all_keeps_raw_notes_when_llm_fails(settings) -> None:
     llm = _StubLlm(
         [
@@ -245,6 +244,134 @@ async def test_reduce_all_returns_single_summary_untouched(settings) -> None:
     assert text == "tek özet"
     assert warnings == []
     assert llm.calls == []
+
+
+class _StreamingStubLlm(_StubLlm):
+    """``stream_chat`` ile parça parça yanıt veren sahte LLM (``chat`` çağrılmamalı)."""
+
+    def __init__(
+        self,
+        chunks: list[str],
+        *,
+        fail_after: int | None = None,
+        fail_first_attempt: bool = False,
+    ) -> None:
+        super().__init__([])
+        self._chunks = list(chunks)
+        self._fail_after = fail_after
+        self._fail_first_attempt = fail_first_attempt
+        self.stream_calls = 0
+
+    async def chat(self, messages: list[dict[str, str]], *, temperature: float = 0.0) -> str:
+        raise AssertionError("on_token varken senkron chat kullanılmamalı")
+
+    async def stream_chat(
+        self, messages: list[dict[str, str]], *, temperature: float = 0.0
+    ) -> AsyncIterator[str]:
+        self.stream_calls += 1
+        self.calls.append(messages)
+        if self._fail_first_attempt and self.stream_calls == 1:
+            raise RuntimeError("geçici akış hatası")
+        for position, chunk in enumerate(self._chunks):
+            if self._fail_after is not None and position >= self._fail_after:
+                raise RuntimeError("akış koptu")
+            yield chunk
+
+
+def _records(text: str = "Türev, anlık hızı verir.") -> list[VectorRecord]:
+    return [
+        VectorRecord(
+            id="c1",
+            text=text,
+            metadata={
+                "doc_id": "d1",
+                "file_name": "A.pdf",
+                "page_number": 1,
+                "chunk_index": 0,
+            },
+        )
+    ]
+
+
+async def test_generate_without_on_token_keeps_single_chat_call(settings) -> None:
+    llm = _StubLlm(["Nihai not."])
+    service = NoteService(settings, _StubVectorStore(_records()), llm)  # type: ignore[arg-type]
+
+    note = await service.generate(
+        course_id="course-1",
+        course_name="Matematik",
+        note_format=NoteFormat.QUICK_SUMMARY,
+        focus=NoteFocus.EXAM,
+    )
+
+    assert "Nihai not." in note.markdown
+    assert len(llm.calls) == 1  # akış geri çağrısı yokken tek senkron çağrı
+
+
+async def test_generate_streams_final_note_tokens(settings) -> None:
+    llm = _StreamingStubLlm(["# Ders Notu\n\n", "Türev ", "anlık hızdır."])
+    service = NoteService(settings, _StubVectorStore(_records()), llm)  # type: ignore[arg-type]
+    tokens: list[str] = []
+
+    async def collect(text: str) -> None:
+        tokens.append(text)
+
+    note = await service.generate(
+        course_id="course-1",
+        course_name="Matematik",
+        note_format=NoteFormat.DETAILED,
+        focus=NoteFocus.CONCEPTS,
+        on_token=collect,
+    )
+
+    assert tokens == ["# Ders Notu\n\n", "Türev ", "anlık hızdır."]
+    assert "Türev anlık hızdır." in note.markdown
+    assert note.markdown.startswith("# Matematik — Ders Notu")
+    assert "Ders Notu\n\n" not in note.markdown  # başlık sunucuda yeniden yazıldı
+    assert llm.stream_calls == 1
+
+
+async def test_generate_retries_stream_when_nothing_was_sent(settings) -> None:
+    llm = _StreamingStubLlm(["Nihai not."], fail_first_attempt=True)
+    service = NoteService(settings, _StubVectorStore(_records()), llm)  # type: ignore[arg-type]
+    tokens: list[str] = []
+
+    async def collect(text: str) -> None:
+        tokens.append(text)
+
+    note = await service.generate(
+        course_id="course-1",
+        course_name="Matematik",
+        note_format=NoteFormat.QUICK_SUMMARY,
+        focus=NoteFocus.EXAM,
+        on_token=collect,
+    )
+
+    assert tokens == ["Nihai not."]
+    assert "Nihai not." in note.markdown
+    assert llm.stream_calls == 2
+
+
+async def test_generate_does_not_replay_text_after_partial_stream_failure(settings) -> None:
+    llm = _StreamingStubLlm(["kısmi parça", "asla gönderilmez"], fail_after=1)
+    service = NoteService(settings, _StubVectorStore(_records()), llm)  # type: ignore[arg-type]
+    tokens: list[str] = []
+
+    async def collect(text: str) -> None:
+        tokens.append(text)
+
+    with pytest.raises(UpstreamError):
+        await service.generate(
+            course_id="course-1",
+            course_name="Matematik",
+            note_format=NoteFormat.DETAILED,
+            focus=NoteFocus.CONCEPTS,
+            on_token=collect,
+        )
+
+    # İlk parça istemciye gitti; yeniden denemek aynı metni iki kez akıtırdı.
+    assert tokens == ["kısmi parça"]
+    assert llm.stream_calls == 1
 
 
 async def test_generate_continues_when_one_unit_fails(settings) -> None:

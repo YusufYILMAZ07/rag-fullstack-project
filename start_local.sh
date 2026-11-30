@@ -9,6 +9,7 @@
 # Kullanım:
 #   ./start_local.sh                     # 127.0.0.1:8000 (masaüstü)
 #   APP_HOST=0.0.0.0 ./start_local.sh    # Codespaces / LAN
+#   APP_OLLAMA_BASE_URL=http://... ./start_local.sh  # uzak/özel Ollama
 #   PYTHON=... UVICORN=... ./start_local.sh
 # Durdurma: Ctrl+C -> hem backend hem (bizim başlattığımız) Ollama kapanır.
 # ---------------------------------------------------------------------------
@@ -21,7 +22,11 @@ UVICORN="${UVICORN:-$BACKEND_DIR/.venv/bin/uvicorn}"
 HOST="${APP_HOST:-127.0.0.1}"
 PORT="${APP_PORT:-8000}"
 BASE_URL="http://${HOST}:${PORT}"
-OLLAMA_URL="${OLLAMA_URL:-http://127.0.0.1:11434}"
+OLLAMA_URL="${OLLAMA_URL:-${APP_OLLAMA_BASE_URL:-http://127.0.0.1:11434}}"
+OLLAMA_URL="${OLLAMA_URL%/}"
+# Backend ve Ollama CLI aynı sunucuya konuşsun (özel port/konak verildiyse).
+export APP_OLLAMA_BASE_URL="${APP_OLLAMA_BASE_URL:-$OLLAMA_URL}"
+export OLLAMA_HOST="${OLLAMA_HOST:-$OLLAMA_URL}"
 
 LOG_DIR="${TMPDIR:-/tmp}"
 BACKEND_LOG="$LOG_DIR/ders-asistani-backend.log"

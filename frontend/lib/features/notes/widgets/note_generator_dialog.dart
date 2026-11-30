@@ -115,8 +115,11 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
           _done = true;
           _progress = 1;
           _stageLabel = 'Tamamlandı';
-          if (_buffer.value.isEmpty) {
-            _buffer.value = done.note?.markdown ?? '';
+          // Canlı akış ham model metnidir; sunucu başlık/kaynak ekleyerek
+          // sonlandırdığı için kaydedilen nihai Markdown'ı göster.
+          final finalMarkdown = done.note?.markdown;
+          if (finalMarkdown != null && finalMarkdown.isNotEmpty) {
+            _buffer.value = finalMarkdown;
           }
         });
         ref.invalidate(notesProvider(widget.courseId));

@@ -177,11 +177,22 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     if (selection == null || selection.files.isEmpty) {
       return;
     }
-    final paths = selection.files
+    final files = selection.files;
+    final paths = files
         .map((file) => file.path)
         .whereType<String>()
         .toList(growable: false);
+    final skipped = files.length - paths.length;
     if (paths.isEmpty) {
+      if (mounted && skipped > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Seçilen dosyaların yolu okunamadı. PDF seçimini tekrar deneyin.',
+            ),
+          ),
+        );
+      }
       return;
     }
     if (!mounted) {
@@ -194,15 +205,19 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       final uploaded = await ref
           .read(documentRepositoryProvider)
           .upload(course.id, paths);
+      if (!mounted) {
+        return;
+      }
       ref.invalidate(documentsProvider(course.id));
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            '${uploaded.length} PDF kuyruğa alındı; indeksleme sürüyor.',
-          ),
-        ),
-      );
+      final summary = skipped == 0
+          ? '${uploaded.length} PDF kuyruğa alındı; indeksleme sürüyor.'
+          : '${uploaded.length} PDF kuyruğa alındı; $skipped dosya atlandı '
+                '(yol okunamadı).';
+      messenger.showSnackBar(SnackBar(content: Text(summary)));
     } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
       if (error.isConflict) {
         await _showConflict(error);
       } else {
@@ -218,6 +233,9 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   }
 
   Future<void> _showConflict(ApiException error) async {
+    if (!mounted) {
+      return;
+    }
     final fileName = error.conflictFileName ?? 'Seçtiğiniz PDF';
     await showDialog<void>(
       context: context,

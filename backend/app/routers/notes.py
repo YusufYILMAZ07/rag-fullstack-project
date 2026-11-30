@@ -6,9 +6,12 @@
 * ``GET/DELETE /notes/{id}`` — tek not
 * ``GET /notes/{id}/export?format=md|pdf`` — indirilebilir dosya
 
-Adım bilgisi ``mapping``/``reducing`` olarak yayınlanır; not hazır olduğunda
-Markdown ~600 karakterlik ``token`` olaylarıyla akıtılır, istemci yanıtı anında
-göstermeye başlar.
+Adım bilgisi ``mapping``/``reducing`` olarak yayınlanır. Nihai not yazılırken
+modelin ürettiği her parça **anında** ``token`` olayı olarak iletilir; istemci
+not tamamlanmasını beklemeden metni göstermeye başlar. Kayıt işlemi, istek
+oturumundan bağımsız ayrı bir SQLite oturumunda yapılır: istemci koparsa akış
+görevi iptal edilirken paylaşılan istek oturumunda commit/rollback yarışı
+oluşmaz.
 """
 
 from __future__ import annotations
@@ -29,7 +32,7 @@ from ..core.errors import AppError, NotFoundError
 from ..core.sse import SSE_HEADERS, with_heartbeat
 from ..core.utils import compact_ws, new_id, truncate, utcnow
 from ..db.models import Course, Note
-from ..db.session import get_session
+from ..db.session import get_session, get_session_factory
 from ..deps import get_export_service, get_note_service
 from ..schemas.common import Message
 from ..schemas.note import NoteGenerateRequest, NoteRead, NoteSummary
@@ -39,9 +42,6 @@ from ..services.note_service import GeneratedNote, NoteService
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/notes", tags=["notes"])
-
-#: Akışta tek ``token`` olayının taşıdığı azami karakter sayısı.
-_TOKEN_CHUNK_CHARS = 600
 
 #: Servis aşamaları → istemciye bildirilen aşama adları.
 _STAGE_EVENTS = {
@@ -120,13 +120,6 @@ def _stage_event(update: dict[str, Any]) -> dict[str, Any] | None:
     return {"event": "stage", "data": data}
 
 
-def _token_chunks(markdown: str) -> list[str]:
-    return [
-        markdown[start : start + _TOKEN_CHUNK_CHARS]
-        for start in range(0, len(markdown), _TOKEN_CHUNK_CHARS)
-    ] or [""]
-
-
 def _done_payload(
     payload: NoteGenerateRequest, generated: GeneratedNote, note: Note | None
 ) -> dict[str, Any]:
@@ -196,12 +189,22 @@ async def stream_note(
     session: Annotated[AsyncSession, Depends(get_session)],
     notes: Annotated[NoteService, Depends(get_note_service)],
 ) -> StreamingResponse:
-    """Üretimi arka planda sürdürüp aşamaları, token'ları ve sonucu SSE ile yayınlar."""
+    """Üretimi arka planda sürdürüp aşamaları, token'ları ve sonucu SSE ile yayınlar.
+
+    ``token`` olayları modelin akışından geldiği anda iletilir. Not kaydı,
+    istek oturumundan bağımsız kısa ömürlü bir oturumda yapılır; istemci
+    bağlantıyı kopardığında akış görevi iptal edilir ve bu oturum kapanırken
+    yarım işlem geri alınır.
+    """
     course = await _get_course(session, payload.course_id)
     queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
 
     async def on_progress(update: dict[str, Any]) -> None:
         queue.put_nowait({"kind": "progress", "payload": update})
+
+    async def on_token(text: str) -> None:
+        if text:
+            queue.put_nowait({"kind": "token", "text": text})
 
     async def produce() -> None:
         try:
@@ -213,8 +216,14 @@ async def stream_note(
                 document_ids=payload.document_ids,
                 title=payload.title,
                 on_progress=on_progress,
+                on_token=on_token,
             )
-            note = await _save_note(session, payload, generated) if payload.save else None
+            note: Note | None = None
+            if payload.save:
+                # İstek oturumu yanıt bitince kapanır; üretim dakikalar sürebilir.
+                # Ayrı oturum, istemci kopması hâlinde commit/rollback yarışını önler.
+                async with get_session_factory()() as task_session:
+                    note = await _save_note(task_session, payload, generated)
             queue.put_nowait({"kind": "result", "generated": generated, "note": note})
         except AppError as exc:
             queue.put_nowait({"kind": "error", "message": exc.message})
@@ -229,9 +238,11 @@ async def stream_note(
         finally:
             queue.put_nowait(None)
 
-    task = asyncio.create_task(produce())
+    task: asyncio.Task[None] | None = None
 
     async def events() -> AsyncIterator[dict[str, Any]]:
+        nonlocal task
+        task = asyncio.create_task(produce(), name="note-stream")
         try:
             yield {
                 "event": "stage",
@@ -247,19 +258,20 @@ async def stream_note(
                     if event is not None:
                         yield event
                     continue
+                if kind == "token":
+                    yield {"event": "token", "data": {"text": item["text"]}}
+                    continue
                 if kind == "error":
                     yield {"event": "error", "data": {"message": item["message"]}}
                     return
                 generated: GeneratedNote = item["generated"]
-                for chunk in _token_chunks(generated.markdown):
-                    yield {"event": "token", "data": {"text": chunk}}
                 yield {
                     "event": "done",
                     "data": _done_payload(payload, generated, item["note"]),
                 }
                 return
         finally:
-            if not task.done():
+            if task is not None and not task.done():
                 task.cancel()
                 with suppress(asyncio.CancelledError):
                     await task

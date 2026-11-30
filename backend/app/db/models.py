@@ -133,7 +133,7 @@ class Flashcard(Base):
         ForeignKey("courses.id", ondelete="CASCADE"), nullable=False
     )
     note_id: Mapped[str | None] = mapped_column(
-        ForeignKey("notes.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("notes.id", ondelete="SET NULL"), nullable=True, index=True
     )
     front: Mapped[str] = mapped_column(Text, nullable=False)
     back: Mapped[str] = mapped_column(Text, nullable=False)
@@ -157,7 +157,7 @@ class QuizQuestion(Base):
         ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True
     )
     note_id: Mapped[str | None] = mapped_column(
-        ForeignKey("notes.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("notes.id", ondelete="SET NULL"), nullable=True, index=True
     )
     question: Mapped[str] = mapped_column(Text, nullable=False)
     options: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)

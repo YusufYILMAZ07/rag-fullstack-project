@@ -6,13 +6,17 @@ SQLite kalıcılığı ve md/pdf dışa aktarma doğrulanır.
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from app.core.errors import UpstreamError
+from app.core.utils import utcnow
+from app.db.models import Course, Note
 from app.deps import get_note_service
+from app.schemas.note import NoteGenerateRequest
 from app.services.note_service import GeneratedNote
 
 MARKDOWN = (
@@ -23,6 +27,9 @@ MARKDOWN = (
     "## Kaynaklar\n\n"
     "- **analiz.pdf** — s. 1\n"
 )
+
+#: Gerçek zamanlı akış testlerinde parça sınırı (senkron `chat` yanıtıyla aynı metin).
+STREAM_CHUNK_CHARS = 80
 
 
 class FakeNoteService:
@@ -43,6 +50,7 @@ class FakeNoteService:
         document_ids=None,
         title=None,
         on_progress=None,
+        on_token=None,
     ) -> GeneratedNote:
         self.calls.append(
             {
@@ -52,10 +60,17 @@ class FakeNoteService:
                 "focus": focus,
                 "document_ids": document_ids,
                 "title": title,
+                "streamed": on_token is not None,
             }
         )
         if self.error is not None:
             raise self.error
+        chunks = [
+            self.markdown[start : start + STREAM_CHUNK_CHARS]
+            for start in range(0, len(self.markdown), STREAM_CHUNK_CHARS)
+        ] or [""]
+        # İlk parça "reducing" aşamasından ÖNCE gönderilir: token'lar gerçekten
+        # üretim sırasında mı yoksa iş bittikten sonra mı akıyor, ayırt edilebilsin.
         if on_progress is not None:
             for update in (
                 {"stage": "planned", "message": "1 bölüm planlandı", "progress": 0.05},
@@ -66,6 +81,12 @@ class FakeNoteService:
                     "message": "Bölüm 1/2 özetleniyor",
                     "progress": 0.5,
                 },
+            ):
+                await on_progress(update)
+        if on_token is not None:
+            await on_token(chunks[0])
+        if on_progress is not None:
+            for update in (
                 {
                     "stage": "reduce",
                     "index": 1,
@@ -76,6 +97,9 @@ class FakeNoteService:
                 {"stage": "final", "message": "Nihai not yazılıyor", "progress": 0.92},
             ):
                 await on_progress(update)
+        if on_token is not None:
+            for chunk in chunks[1:]:
+                await on_token(chunk)
         return GeneratedNote(
             markdown=self.markdown,
             title=title or f"{course_name} — Ders Notu",
@@ -85,6 +109,49 @@ class FakeNoteService:
             warnings=["Belge çok uzun: bölümler birleştirildi."],
             document_ids=["doc-1"],
         )
+
+
+class _FakeTaskSession:
+    """``async_sessionmaker`` yerine geçen, commit/kapanışı kaydeden sahte oturum."""
+
+    def __init__(self) -> None:
+        self.added: list[Any] = []
+        self.committed = False
+        self.closed = False
+
+    async def __aenter__(self) -> _FakeTaskSession:
+        return self
+
+    async def __aexit__(self, *_exc: object) -> bool:
+        self.closed = True
+        return False
+
+    def add(self, obj: Any) -> None:
+        self.added.append(obj)
+
+    async def commit(self) -> None:
+        self.committed = True
+
+    async def refresh(self, obj: Any) -> None:
+        obj.id = "task-session-note"
+        obj.created_at = obj.updated_at = utcnow()
+
+
+class _CourseSession:
+    """Yalnızca ders sorgusu için kullanılan sahte istek oturumu."""
+
+    async def get(self, _model: object, ident: str) -> Course:
+        return Course(id=ident, name="Lineer Cebir")
+
+
+class _DisconnectableRequest:
+    """``with_heartbeat`` kopma denetimini testten yönetmeyi sağlar."""
+
+    def __init__(self) -> None:
+        self.disconnected = False
+
+    async def is_disconnected(self) -> bool:
+        return self.disconnected
 
 
 def _course(api: SimpleNamespace, name: str = "Lineer Cebir") -> str:
@@ -159,7 +226,7 @@ def test_note_generation_without_save_does_not_persist(notes_api) -> None:
 
 
 def test_note_stream_emits_stages_tokens_and_done(notes_api, parse_sse) -> None:
-    api, _ = notes_api
+    api, service = notes_api
     course_id = _course(api)
 
     response = api.client.post(
@@ -176,6 +243,9 @@ def test_note_stream_emits_stages_tokens_and_done(notes_api, parse_sse) -> None:
     assert "token" in names
     assert names[-1] == "done"
 
+    # Servis gerçek zamanlı geri çağrıyla çalıştırıldı (sonradan parçalama yok).
+    assert service.calls[0]["streamed"] is True
+
     stages = [data["stage"] for name, data in events if name == "stage"]
     assert "mapping" in stages
     assert "reducing" in stages
@@ -183,12 +253,137 @@ def test_note_stream_emits_stages_tokens_and_done(notes_api, parse_sse) -> None:
         data["text"] for name, data in events if name == "token"
     ) == MARKDOWN
 
+    # İlk token, "reducing" aşamasından önce iletilir: akış gerçekten canlı.
+    first_token = next(i for i, (name, _) in enumerate(events) if name == "token")
+    first_reducing = next(
+        i
+        for i, (name, data) in enumerate(events)
+        if name == "stage" and data["stage"] == "reducing"
+    )
+    assert first_token < first_reducing
+
     done = events[-1][1]
     assert done["saved"] is True
     assert done["format"] == "cornell"
     assert done["focus"] == "formulas"
     assert done["note"]["title"] == "Lineer Cebir — Ders Notu"
     assert api.client.get(f"/api/notes/{done['note']['id']}").status_code == 200
+
+
+def test_note_stream_saves_with_isolated_task_session(
+    notes_api, monkeypatch, parse_sse
+) -> None:
+    """Kayıt, istek oturumu yerine ayrı bir görev oturumunda commit edilir."""
+    from app.routers import notes as notes_router
+
+    api, _ = notes_api
+    course_id = _course(api)
+    sessions: list[_FakeTaskSession] = []
+
+    def factory() -> _FakeTaskSession:
+        session = _FakeTaskSession()
+        sessions.append(session)
+        return session
+
+    monkeypatch.setattr(notes_router, "get_session_factory", lambda: factory)
+
+    response = api.client.post("/api/notes/stream", json={"course_id": course_id})
+    assert response.status_code == 200, response.text
+    done = parse_sse(response.text)[-1][1]
+
+    assert done["saved"] is True
+    assert done["note"]["id"] == "task-session-note"
+    assert len(sessions) == 1
+    session = sessions[0]
+    assert session.committed is True
+    assert session.closed is True
+    assert len(session.added) == 1 and isinstance(session.added[0], Note)
+    assert session.added[0].course_id == course_id
+    # Kayıt istek oturumuna yazılmadı: gerçek veritabanında kayıt yok.
+    assert api.client.get("/api/notes/task-session-note").status_code == 404
+
+
+async def test_note_stream_client_disconnect_cancels_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """İstemci kopunca kayıt iptal edilir ve görev oturumu yarım işlemle kapanır."""
+    from app.routers import notes as notes_router
+
+    class TokenThenReturnService:
+        async def generate(
+            self,
+            *,
+            course_id: str,
+            course_name: str,
+            note_format,
+            focus,
+            document_ids=None,
+            title=None,
+            on_progress=None,
+            on_token=None,
+        ) -> GeneratedNote:
+            assert on_token is not None
+            await on_token("ilk parça")
+            return GeneratedNote(
+                markdown="# Taslak\n",
+                title="Taslak",
+                unit_count=1,
+                duration_ms=1,
+                model="qwen2.5:3b",
+            )
+
+    class BlockingSession(_FakeTaskSession):
+        """``commit`` aşamasında bekleyen oturum (kopma tam bu anda yakalanır)."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.commit_started = asyncio.Event()
+            self.blocker = asyncio.Event()
+
+        async def commit(self) -> None:
+            self.commit_started.set()
+            await self.blocker.wait()
+            self.committed = True
+
+    sessions: list[BlockingSession] = []
+
+    def factory() -> BlockingSession:
+        session = BlockingSession()
+        sessions.append(session)
+        return session
+
+    monkeypatch.setattr(notes_router, "get_session_factory", lambda: factory)
+
+    request = _DisconnectableRequest()
+    response = await notes_router.stream_note(
+        payload=NoteGenerateRequest(course_id="course-1"),
+        request=request,  # type: ignore[arg-type]
+        session=_CourseSession(),  # type: ignore[arg-type]
+        notes=TokenThenReturnService(),  # type: ignore[arg-type]
+    )
+    iterator = response.body_iterator
+
+    first = await asyncio.wait_for(anext(iterator), timeout=1)
+    assert "event: stage" in first
+    token_frame = await asyncio.wait_for(anext(iterator), timeout=1)
+    assert "event: token" in token_frame and "ilk parça" in token_frame
+
+    for _ in range(100):
+        if sessions:
+            break
+        await asyncio.sleep(0.01)
+    assert len(sessions) == 1
+    session = sessions[0]
+    await asyncio.wait_for(session.commit_started.wait(), timeout=1)
+
+    # İstemci bağlantıyı kopardı: üst jeneratör kapanınca görev iptal edilmeli.
+    request.disconnected = True
+    with pytest.raises(StopAsyncIteration):
+        await asyncio.wait_for(anext(iterator), timeout=1)
+
+    assert session.closed is True
+    assert session.committed is False
+    assert len(session.added) == 1
 
 
 def test_note_stream_reports_service_error(make_api, parse_sse) -> None:

@@ -21,7 +21,7 @@ import httpx
 from ..core.config import Settings
 from ..core.errors import UpstreamError
 from ..core.http import get_http_client
-from .ollama import list_models, resolve_model
+from .ollama import clear_model_cache, list_models, resolve_model
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +120,8 @@ class OllamaLlm:
         """Seçili modelin kurulu olduğunu doğrular; değilse anlaşılır hata verir."""
         installed = await self.list_models()
         if resolve_model(installed, self.model) is None:
+            # Kullanıcı `ollama pull` sonrası anında tekrar deneyebilsin.
+            clear_model_cache()
             raise UpstreamError(
                 f"Yerel LLM kurulu değil: {self.model}",
                 details={
