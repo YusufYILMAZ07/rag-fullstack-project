@@ -1,5 +1,9 @@
 # Offline Ders Notu — Kaynak Atıflı, %100 Yerel RAG Asistanı
 
+[![CI](https://github.com/YusufYILMAZ07/rag-fullstack-project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YusufYILMAZ07/rag-fullstack-project/actions/workflows/ci.yml)
+![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![Flutter stable](https://img.shields.io/badge/Flutter-stable-02569B?logo=flutter&logoColor=white)
+
 > Öğrencilerin yüklediği PDF ders materyallerinden **kişiselleştirilmiş ders notu** üreten,
 > PDF içeriğiyle **kaynak atıflı soru-cevap** yapan ve **internet bağlantısı olmadan**
 > çalışan bir bitirme projesi.
@@ -71,6 +75,8 @@ offline-ders-notu/
 ├── start_local.sh                   # Ollama + backend'i tek komutta başlatır (Ctrl+C temiz kapatır)
 ├── DEMO_CHECKLIST.md                # jüri için 5 dakikalık çevrimdışı demo akışı
 ├── .gitignore
+├── .github/
+│   └── workflows/ci.yml             # CI: backend (ruff+pytest+mock benchmark) ∥ Flutter (analyze+test)
 ├── backend/
 │   ├── requirements.txt             # TÜM sürümler sabit
 │   ├── requirements-dev.txt         # + pytest, ruff
@@ -389,11 +395,22 @@ başarım iddiası için `--live` koşusu gerekir.
 
 ## 9. Test ve ölçüm planı
 
-**Otomatik testler (backend 167 + Flutter test paketi).**
+**Otomatik testler (backend 190 + Flutter 35 = 225 test).**
+
+GitHub Actions hattı `.github/workflows/ci.yml` içinde tanımlıdır ve `main` dalına
+her `push` ile her `pull_request` üzerinde **iki paralel iş** koşar; adımlar aşağıdaki
+komutların aynısıdır (internet/Ollama gerekmez, benchmark `--mock` ile çalışır):
+
+| İş | Adımlar |
+|---|---|
+| `backend` (Python 3.11) | `pip install -r requirements-dev.txt` → `bash -n setup_offline.sh start_local.sh` → `ruff check` → `pytest -k "not smoke"` → `python -m benchmarks.benchmark_retrieval --mock` |
+| `frontend` (stable Flutter + SDK önbelleği) | `flutter pub get` → `flutter analyze` → `flutter test` |
+
+Durum rozeti bu dosyanın en üstünde; ayrıntılı günlükler **Actions → CI** altındadır.
 
 ```bash
 cd backend
-.venv/bin/python -m pytest -q -k "not smoke"            # birim + API testleri (~6 sn)
+.venv/bin/python -m pytest -q -k "not smoke"            # 190 birim + API testi (~7 sn)
 .venv/bin/ruff check app tests scripts benchmarks        # lint kapısı
 .venv/bin/python scripts/smoke_offline.py                # PDF → Chroma → getirim → export
 APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + yerel LLM
@@ -406,7 +423,7 @@ APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + y
 cd ../frontend
 flutter pub get
 flutter analyze                                          # No issues found!
-flutter test                                             # SSE, offline kuyruk, API istemcisi
+flutter test                                             # 35 test: SSE, offline kuyruk, API istemcisi
 ```
 
 Kapsam: metin normalizasyonu, sayfa bazlı parçalama, Türkçe BM25 kök/stopword davranışı,

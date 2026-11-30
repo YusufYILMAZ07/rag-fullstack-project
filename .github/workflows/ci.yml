@@ -1,0 +1,93 @@
+name: CI
+
+# Amaç: `main` dalına giden her değişiklikte backend (Python 3.11) ve Flutter
+# istemcisini paralel iki işte doğrulamak. Hiçbir adım internet/Ollama gerektirmez:
+# testler sahte modellerle, benchmark ise `--mock` ile deterministik koşar.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Aynı dal/PR için eski koşuları iptal et: kaynak israfını önler.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.11"
+  PYTHONDONTWRITEBYTECODE: "1"
+  # Ruff/pytest çıktısı CI günlüğünde renk kodlarıyla dolmasın.
+  NO_COLOR: "1"
+
+jobs:
+  backend:
+    name: Backend (Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Bağımlılıkları kur (geliştirme)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Kabuk betiklerinin sözdizimini doğrula
+        working-directory: .
+        run: bash -n setup_offline.sh start_local.sh
+
+      - name: Lint (ruff)
+        run: ruff check app tests scripts benchmarks
+
+      - name: Birim + API testleri
+        run: python -m pytest -q -k "not smoke"
+
+      - name: Getirim benchmark'ı (mock, Ollama gerektirmez)
+        run: python -m benchmarks.benchmark_retrieval --mock
+
+  frontend:
+    name: Frontend (Flutter stable)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: Flutter kur (stable + SDK önbelleği)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Sürüm bilgisi
+        run: flutter --version
+
+      - name: Paketleri çözümle
+        run: flutter pub get
+
+      - name: Statik analiz
+        run: flutter analyze
+
+      - name: Flutter testleri
+        run: flutter test
