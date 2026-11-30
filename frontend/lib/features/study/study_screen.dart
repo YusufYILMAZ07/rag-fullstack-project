@@ -108,23 +108,48 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
           ),
         ),
         Expanded(
-          child: cardsAsync.hasError || quizAsync.hasError
-              ? ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                  children: [
-                    ErrorCard(
-                      title: 'Çalışma seti yüklenemedi',
-                      message: asyncErrorText(
-                        cardsAsync.error ?? quizAsync.error,
-                      ),
-                      onRetry: () => _refresh(course.id),
-                    ),
-                  ],
-                )
-              : _mode == _StudyMode.cards
-              ? FlashcardView(courseId: course.id)
-              : QuizView(courseId: course.id),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Kart/soru önbelleği doluysa hata yalnızca üst şeritte gösterilir.
+              if ((cardsAsync.hasError || quizAsync.hasError) &&
+                  (cards.isNotEmpty || questions.isNotEmpty))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: ErrorCard(
+                    compact: true,
+                    title: 'Çalışma seti güncellenemedi',
+                    message:
+                        'Yerel önbellekteki ${cards.length} kart ve '
+                        '${questions.length} quiz sorusu gösteriliyor. '
+                        '${asyncErrorText(cardsAsync.error ?? quizAsync.error)}',
+                    onRetry: () => _refresh(course.id),
+                  ),
+                ),
+              Expanded(
+                child:
+                    (cardsAsync.hasError || quizAsync.hasError) &&
+                        cards.isEmpty &&
+                        questions.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                        children: [
+                          ErrorCard(
+                            title: 'Çalışma seti yüklenemedi',
+                            message: asyncErrorText(
+                              cardsAsync.error ?? quizAsync.error,
+                            ),
+                            onRetry: () => _refresh(course.id),
+                          ),
+                        ],
+                      )
+                    : _mode == _StudyMode.cards
+                    ? FlashcardView(courseId: course.id)
+                    : QuizView(courseId: course.id),
+              ),
+            ],
+          ),
         ),
       ],
     );

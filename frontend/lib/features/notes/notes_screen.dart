@@ -77,57 +77,83 @@ class NotesScreen extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => _refresh(context, ref, course.id),
-            child: notesAsync.hasError
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                    children: [
-                      ErrorCard(
-                        title: 'Notlar yüklenemedi',
-                        message: asyncErrorText(notesAsync.error),
-                        onRetry: () => _refresh(context, ref, course.id),
-                      ),
-                    ],
-                  )
-                : notes.isEmpty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      SizedBox(
-                        height: 360,
-                        child: EmptyState(
-                          icon: Icons.note_alt_outlined,
-                          title: notesAsync.isLoading
-                              ? 'Notlar yükleniyor…'
-                              : 'Henüz ders notu yok',
-                          message:
-                              'PDF\'lerini yükledikten sonra "Not Üret" ile '
-                              'Map-Reduce hattından ders notu çıkar.',
-                          action: FilledButton.icon(
-                            onPressed: () => _generate(context, ref, course.id),
-                            icon: const Icon(Icons.auto_awesome, size: 18),
-                            label: const Text('İlk notu üret'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Önbellekte veri varsa tam ekran hata yerine listenin üstünde
+              // yalnızca kompakt bir hata şeridi gösterilir.
+              if (notesAsync.hasError && notes.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: ErrorCard(
+                    compact: true,
+                    title: 'Notlar güncellenemedi',
+                    message:
+                        'Yerel önbellekteki ${notes.length} not gösteriliyor. '
+                        '${asyncErrorText(notesAsync.error)}',
+                    onRetry: () => _refresh(context, ref, course.id),
+                  ),
+                ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => _refresh(context, ref, course.id),
+                  child: notes.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: notesAsync.hasError
+                              ? const EdgeInsets.fromLTRB(20, 4, 20, 24)
+                              : EdgeInsets.zero,
+                          children: [
+                            if (notesAsync.hasError)
+                              ErrorCard(
+                                title: 'Notlar yüklenemedi',
+                                message: asyncErrorText(notesAsync.error),
+                                onRetry: () =>
+                                    _refresh(context, ref, course.id),
+                              )
+                            else
+                              SizedBox(
+                                height: 360,
+                                child: EmptyState(
+                                  icon: Icons.note_alt_outlined,
+                                  title: notesAsync.isLoading
+                                      ? 'Notlar yükleniyor…'
+                                      : 'Henüz ders notu yok',
+                                  message:
+                                      'PDF\'lerini yükledikten sonra "Not Üret" ile '
+                                      'Map-Reduce hattından ders notu çıkar.',
+                                  action: FilledButton.icon(
+                                    onPressed: () =>
+                                        _generate(context, ref, course.id),
+                                    icon: const Icon(
+                                      Icons.auto_awesome,
+                                      size: 18,
+                                    ),
+                                    label: const Text('İlk notu üret'),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        )
+                      : GridView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 430,
+                                mainAxisExtent: 196,
+                                crossAxisSpacing: 14,
+                                mainAxisSpacing: 14,
+                              ),
+                          itemCount: notes.length,
+                          itemBuilder: (context, index) => _NoteCard(
+                            note: notes[index],
+                            courseId: course.id,
                           ),
                         ),
-                      ),
-                    ],
-                  )
-                : GridView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 430,
-                          mainAxisExtent: 196,
-                          crossAxisSpacing: 14,
-                          mainAxisSpacing: 14,
-                        ),
-                    itemCount: notes.length,
-                    itemBuilder: (context, index) =>
-                        _NoteCard(note: notes[index], courseId: course.id),
-                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],

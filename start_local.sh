@@ -26,7 +26,6 @@ OLLAMA_URL="${OLLAMA_URL:-http://127.0.0.1:11434}"
 LOG_DIR="${TMPDIR:-/tmp}"
 BACKEND_LOG="$LOG_DIR/ders-asistani-backend.log"
 OLLAMA_LOG="$LOG_DIR/ders-asistani-ollama.log"
-LOG_FILE="$BACKEND_LOG"
 
 # 8 GB cihaz: tek model + kısa keep-alive (Ollama süreci bu değerleri okur).
 export OLLAMA_MAX_LOADED_MODELS="${OLLAMA_MAX_LOADED_MODELS:-1}"
@@ -55,18 +54,20 @@ cleanup() {
 trap cleanup INT TERM EXIT
 
 # URL yanıt verene kadar bekler; süreç ölürse/timeout olursa 1 döner.
+# 5. parametre günlük dosyasıdır: `set -u` altında global değişkene güvenmeden
+# çağıran taraf hangi günlüğü göstereceğini açıkça verir.
 wait_for() {
-  local name="$1" url="$2" timeout="$3" pid="${4:-}" waited=0
+  local name="$1" url="$2" timeout="$3" pid="${4:-}" log_file="${5:-}" waited=0
   while :; do
     if curl -fsS --max-time 2 "$url" >/dev/null 2>&1; then
       return 0
     fi
     if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
-      echo "… $name süreci kapandı (günlük: $LOG_FILE)"
+      echo "… $name süreci kapandı (günlük: ${log_file:-yok})"
       return 1
     fi
     if ((waited >= timeout)); then
-      echo "… $name $timeout sn içinde yanıt vermedi (günlük: $LOG_FILE)"
+      echo "… $name $timeout sn içinde yanıt vermedi (günlük: ${log_file:-yok})"
       return 1
     fi
     sleep 1
@@ -130,7 +131,7 @@ elif command -v ollama >/dev/null 2>&1; then
   echo "▶ Ollama başlatılıyor (OLLAMA_MAX_LOADED_MODELS=$OLLAMA_MAX_LOADED_MODELS, OLLAMA_KEEP_ALIVE=$OLLAMA_KEEP_ALIVE)…"
   ollama serve >"$OLLAMA_LOG" 2>&1 &
   OLLAMA_PID=$!
-  if wait_for "Ollama" "$OLLAMA_URL/api/tags" 30 "$OLLAMA_PID"; then
+  if wait_for "Ollama" "$OLLAMA_URL/api/tags" 30 "$OLLAMA_PID" "$OLLAMA_LOG"; then
     echo "✔ Ollama hazır (günlük: $OLLAMA_LOG)"
   else
     echo "⚠  Ollama başlatılamadı; backend çalışmaya devam edecek (günlük: $OLLAMA_LOG)."
@@ -145,14 +146,13 @@ fi
 # 2) FastAPI backend
 # ---------------------------------------------------------------------------
 echo "▶ Backend başlatılıyor: $BASE_URL (günlük: $BACKEND_LOG)"
-LOG_FILE="$BACKEND_LOG"
 (
   cd "$BACKEND_DIR"
   exec "$UVICORN" app.main:app --host "$HOST" --port "$PORT"
 ) >"$BACKEND_LOG" 2>&1 &
 BACKEND_PID=$!
 
-if ! wait_for "Backend" "$BASE_URL/health/live" 90 "$BACKEND_PID"; then
+if ! wait_for "Backend" "$BASE_URL/health/live" 90 "$BACKEND_PID" "$BACKEND_LOG"; then
   echo "HATA: Backend ayağa kalkmadı. Son günlük satırları:" >&2
   tail -n 40 "$BACKEND_LOG" >&2 || true
   exit 1

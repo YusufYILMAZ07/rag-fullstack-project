@@ -31,12 +31,17 @@ class NoteGeneratorDialog extends ConsumerStatefulWidget {
 
 class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
   final TextEditingController _title = TextEditingController();
+
+  /// Canlı SSE önizlemesi ayrı bir `ValueNotifier`'da tutulur: her token tüm
+  /// diyaloğu değil yalnızca `ValueListenableBuilder` ile önizleme alanını
+  /// yeniden çizer (yüzlerce token'da kare düşmesini engeller).
+  final ValueNotifier<String> _buffer = ValueNotifier<String>('');
   String _format = NoteFormats.detailed;
   String _focus = NoteFocuses.concepts;
   bool _save = true;
   bool _generating = false;
   bool _done = false;
-  String _buffer = '';
+  bool _stopped = false;
   String? _error;
   String _stageLabel = '';
   double _progress = 0;
@@ -46,6 +51,7 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
   void dispose() {
     _subscription?.cancel();
     _title.dispose();
+    _buffer.dispose();
     super.dispose();
   }
 
@@ -53,7 +59,8 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
     setState(() {
       _generating = true;
       _done = false;
-      _buffer = '';
+      _stopped = false;
+      _buffer.value = '';
       _error = null;
       _stageLabel = 'Hazırlanıyor…';
       _progress = 0;
@@ -100,32 +107,50 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
           _progress = stage.progress;
         });
       case final NoteTokenEvent token:
-        setState(() => _buffer += token.text);
+        // Yalnızca ValueListenableBuilder abonesi yeniden çizilir.
+        _buffer.value += token.text;
       case final NoteDoneEvent done:
         setState(() {
           _generating = false;
           _done = true;
           _progress = 1;
           _stageLabel = 'Tamamlandı';
-          if (_buffer.isEmpty) {
-            _buffer = done.note?.markdown ?? '';
+          if (_buffer.value.isEmpty) {
+            _buffer.value = done.note?.markdown ?? '';
           }
         });
         ref.invalidate(notesProvider(widget.courseId));
         _subscription?.cancel();
+        _subscription = null;
       case final NoteErrorEvent error:
         setState(() {
           _generating = false;
           _error = error.message;
         });
+        _subscription?.cancel();
+        _subscription = null;
     }
+  }
+
+  /// Kullanıcı akışı yarıda keser: abonelik iptal edilir, kısmi önizleme kalır.
+  void _stop() {
+    _subscription?.cancel();
+    _subscription = null;
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _generating = false;
+      _stopped = true;
+      _stageLabel = 'Durduruldu';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
-    final showPreview = _generating || _done || _buffer.isNotEmpty;
+    final showPreview = _generating || _done || _buffer.value.isNotEmpty;
 
     return Dialog(
       insetPadding: const EdgeInsets.all(24),
@@ -176,6 +201,12 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
                         dimension: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
+                    else if (_stopped)
+                      Icon(
+                        Icons.stop_circle_outlined,
+                        size: 18,
+                        color: theme.colorScheme.outline,
+                      )
                     else
                       Icon(
                         Icons.check_circle_rounded,
@@ -206,24 +237,39 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
                 Row(
                   children: [
                     if (_done)
-                      Text(
-                        'Not kaydedildi ve listeye eklendi.',
-                        style: theme.textTheme.labelSmall,
+                      Expanded(
+                        child: Text(
+                          'Not kaydedildi ve listeye eklendi.',
+                          style: theme.textTheme.labelSmall,
+                        ),
+                      )
+                    else if (_stopped)
+                      Expanded(
+                        child: Text(
+                          'Üretim durduruldu; kısmi önizleme kaydedilmedi.',
+                          style: theme.textTheme.labelSmall,
+                        ),
                       ),
                     const Spacer(),
                     if (_generating)
-                      TextButton(
-                        onPressed: () {
-                          _subscription?.cancel();
-                          setState(() => _generating = false);
-                        },
-                        child: const Text('Durdur'),
+                      TextButton.icon(
+                        onPressed: _stop,
+                        icon: const Icon(Icons.stop_rounded, size: 18),
+                        label: const Text('Durdur'),
                       )
-                    else
+                    else ...[
+                      if (_stopped || _error != null)
+                        TextButton.icon(
+                          onPressed: _start,
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Yeniden Üret'),
+                        ),
+                      const SizedBox(width: 8),
                       FilledButton(
                         onPressed: () => Navigator.of(context).pop(_done),
                         child: const Text('Tamam'),
                       ),
+                    ],
                   ],
                 ),
               ],
@@ -253,7 +299,6 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
   }
 
   Widget _previewContent(ThemeData theme) {
-    final markdown = _buffer;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -262,24 +307,27 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      child: SingleChildScrollView(
-        child: markdown.trim().isEmpty
-            ? Text(
-                _generating
-                    ? 'Kaynaklar taranıyor, not hazırlanıyor…'
-                    : 'İçerik boş döndü.',
-                style: theme.textTheme.bodySmall,
-              )
-            : MarkdownBody(
-                data: markdown,
-                selectable: true,
-                styleSheet: MarkdownStyleSheet(
-                  p: theme.textTheme.bodyMedium,
-                  h1: theme.textTheme.headlineMedium,
-                  h2: theme.textTheme.headlineSmall,
-                  h3: theme.textTheme.titleLarge,
+      child: ValueListenableBuilder<String>(
+        valueListenable: _buffer,
+        builder: (context, markdown, _) => SingleChildScrollView(
+          child: markdown.trim().isEmpty
+              ? Text(
+                  _generating
+                      ? 'Kaynaklar taranıyor, not hazırlanıyor…'
+                      : 'İçerik boş döndü.',
+                  style: theme.textTheme.bodySmall,
+                )
+              : MarkdownBody(
+                  data: markdown,
+                  selectable: true,
+                  styleSheet: MarkdownStyleSheet(
+                    p: theme.textTheme.bodyMedium,
+                    h1: theme.textTheme.headlineMedium,
+                    h2: theme.textTheme.headlineSmall,
+                    h3: theme.textTheme.titleLarge,
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }

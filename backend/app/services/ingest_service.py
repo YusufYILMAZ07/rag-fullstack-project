@@ -357,13 +357,28 @@ class IngestService:
     async def reject_duplicate(
         self, session: AsyncSession, course_id: str, file_hash: str, file_name: str
     ) -> None:
-        """Aynı hash'e sahip bir PDF varsa 409 verir (router yükleme öncesi çağırır)."""
+        """Aynı hash'e sahip *kullanılabilir* bir PDF varsa 409 verir.
+
+        ``failed`` durumundaki kayıtlar engel sayılmaz: indekslenmemiş (dolayısıyla
+        içeriği erişilemeyen) bir PDF öğrenciyi kilitlememelidir. Aynı derste
+        kalmış başarısız satırın ``course_id + file_hash`` tekil kısıtını serbest
+        bırakması ve varsa yarım kalan dosyasının temizlenmesi için yeni yükleme
+        başlamadan önce bu kayıt silinir.
+
+        Router yükleme öncesi çağırır; ``ingest`` de doğrudan kullanımda çağırır.
+        """
         rows = (
             (await session.execute(select(Document).where(Document.file_hash == file_hash)))
             .scalars()
             .all()
         )
+        stale_failures: list[Document] = []
         for existing in rows:
+            if self._is_failed(existing):
+                # Başarısız belge indeks içermez; yalnızca aynı dersteki satır silinir.
+                if existing.course_id == course_id:
+                    stale_failures.append(existing)
+                continue
             if existing.course_id == course_id:
                 raise ConflictError(
                     f"'{file_name}' bu derste zaten yüklü; aynı PDF tekrar indekslenmez.",
@@ -377,6 +392,34 @@ class IngestService:
                     "file_name": existing.file_name,
                 },
             )
+
+        for existing in stale_failures:
+            await self._discard_failed(session, existing)
+
+    @staticmethod
+    def _is_failed(document: Document) -> bool:
+        return document.status == DocumentStatus.FAILED.value
+
+    async def _discard_failed(self, session: AsyncSession, document: Document) -> None:
+        """Başarısız eski belgeyi (satır + kalan dosya + kısmi indeks) temizler."""
+        document_id = document.id
+        course_id = document.course_id
+        stored_path = Path(document.stored_path) if document.stored_path else None
+
+        await session.delete(document)
+        await session.commit()
+
+        if stored_path is not None:
+            await asyncio.to_thread(self._unlink_quietly, stored_path)
+
+        try:
+            await self._vector_store.delete_document(document_id)
+            await self._bm25_store.invalidate(course_id)
+        except Exception:  # pragma: no cover - kısmi indeks zaten yok sayılabilir
+            logger.warning(
+                "Başarısız belgenin kısmi indeksi temizlenemedi: %s", document_id, exc_info=True
+            )
+        logger.info("Başarısız belge kaydı temizlendi: %s (ders=%s)", document_id, course_id)
 
     def validate_upload(self, file_name: str, data: bytes) -> None:
         """Boyut, uzantı ve PDF imzası denetimi (router ve servis ortak kullanır)."""

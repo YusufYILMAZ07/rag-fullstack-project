@@ -107,12 +107,25 @@ def _api_client(settings, monkeypatch: pytest.MonkeyPatch, overrides=None):
         data: bytes,
         progress: ProgressHub,
     ) -> None:
+        # İçeriğinde ``FAIL-INGEST`` geçen PDF'ler başarısız indekslemeyi taklit eder
+        # (başarısız belge yeniden yükleme regresyon testleri için).
+        failed = b"FAIL-INGEST" in data
         async with get_session_factory()() as session:
             document = await session.get(Document, document_id)
             assert document is not None
-            document.status = DocumentStatus.READY.value
-            document.chunk_count = 4
+            if failed:
+                document.status = DocumentStatus.FAILED.value
+                document.error_message = "Test indeksleme hatası."
+            else:
+                document.status = DocumentStatus.READY.value
+                document.chunk_count = 4
             await session.commit()
+        if failed:
+            await progress.publish(
+                document_id,
+                {"stage": "error", "message": "Test indeksleme hatası.", "progress": 0.0},
+            )
+            return
         await progress.publish(
             document_id, {"stage": "done", "message": "tamam", "progress": 1.0}
         )

@@ -88,46 +88,66 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           ),
         ),
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => _refresh(course),
-            child: documentsAsync.hasError
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                    children: [
-                      ErrorCard(
-                        title: 'Belgeler yüklenemedi',
-                        message: asyncErrorText(documentsAsync.error),
-                        onRetry: () => _refresh(course),
-                      ),
-                    ],
-                  )
-                : documents.isEmpty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      SizedBox(
-                        height: 360,
-                        child: EmptyState(
-                          icon: Icons.upload_file_outlined,
-                          title: documentsAsync.isLoading
-                              ? 'Belgeler yükleniyor…'
-                              : 'Henüz PDF yok',
-                          message:
-                              'Ders PDF\'lerini yükle; sayfa çıkarma, OCR, '
-                              'parçalama ve indeksleme otomatik yapılır.',
-                        ),
-                      ),
-                    ],
-                  )
-                : ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                    itemCount: documents.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) =>
-                        DocumentTile(document: documents[index]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // `drift` önbelleğinde PDF varsa tam ekran hata yerine üstte
+              // kompakt bir "Yeniden Dene" şeridi gösterilir.
+              if (documentsAsync.hasError && documents.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: ErrorCard(
+                    compact: true,
+                    title: 'Belgeler güncellenemedi',
+                    message:
+                        'Yerel önbellekteki ${documents.length} PDF gösteriliyor. '
+                        '${asyncErrorText(documentsAsync.error)}',
+                    onRetry: () => _refresh(course),
                   ),
+                ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => _refresh(course),
+                  child: documents.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: documentsAsync.hasError
+                              ? const EdgeInsets.fromLTRB(20, 4, 20, 24)
+                              : EdgeInsets.zero,
+                          children: [
+                            if (documentsAsync.hasError)
+                              ErrorCard(
+                                title: 'Belgeler yüklenemedi',
+                                message: asyncErrorText(documentsAsync.error),
+                                onRetry: () => _refresh(course),
+                              )
+                            else
+                              SizedBox(
+                                height: 360,
+                                child: EmptyState(
+                                  icon: Icons.upload_file_outlined,
+                                  title: documentsAsync.isLoading
+                                      ? 'Belgeler yükleniyor…'
+                                      : 'Henüz PDF yok',
+                                  message:
+                                      'Ders PDF\'lerini yükle; sayfa çıkarma, OCR, '
+                                      'parçalama ve indeksleme otomatik yapılır.',
+                                ),
+                              ),
+                          ],
+                        )
+                      : ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                          itemCount: documents.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, index) =>
+                              DocumentTile(document: documents[index]),
+                        ),
+                ),
+              ),
+            ],
           ),
         ),
       ],

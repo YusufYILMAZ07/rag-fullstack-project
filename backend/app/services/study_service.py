@@ -206,6 +206,11 @@ class StudyService:
             raise UpstreamError(
                 "Model geçerli flashcard üretemedi. Daha küçük bir not veya farklı model deneyin."
             )
+        if question_count and not questions:
+            # Yalnızca quiz istenip model boş dönerse sessizce boş liste dönme.
+            raise UpstreamError(
+                "Model geçerli quiz sorusu üretemedi. Daha küçük bir not veya farklı model deneyin."
+            )
         return StudySet(cards=cards, questions=questions, model=self._llm.model)
 
     # ----------------------------------------------------------------- internal

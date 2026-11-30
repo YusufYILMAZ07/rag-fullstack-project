@@ -75,6 +75,46 @@ def test_upload_rejects_duplicate_in_same_request(api: SimpleNamespace) -> None:
     assert response.json()["error"]["code"] == "conflict"
 
 
+def test_failed_document_can_be_reuploaded_but_ready_still_conflicts(
+    api: SimpleNamespace,
+) -> None:
+    """FAILED kayıt aynı hash ile yeniden yüklenebilir; READY kayıt 409 verir."""
+    course_id = _course(api)
+    failing = b"%PDF-1.4\n%FAIL-INGEST\n"
+
+    first = _upload(api, course_id, [("bozuk.pdf", failing)])
+    assert first.status_code == 202, first.text
+    failed_document = first.json()[0]
+    assert failed_document["status"] == "pending"
+
+    fetched = api.client.get(f"/api/documents/{failed_document['id']}")
+    assert fetched.status_code == 200
+    assert fetched.json()["status"] == "failed"
+
+    # Başarısız kaydın diskte kalmış parçası da temizlenmeli.
+    leftover = api.settings.upload_dir / course_id / f"{failed_document['id']}.pdf"
+    leftover.parent.mkdir(parents=True, exist_ok=True)
+    leftover.write_bytes(failing)
+
+    retry = _upload(api, course_id, [("bozuk.pdf", failing)])
+    assert retry.status_code == 202, retry.text
+    retried = retry.json()[0]
+    assert retried["id"] != failed_document["id"]
+    assert not leftover.exists()
+    assert api.client.get(f"/api/documents/{failed_document['id']}").status_code == 404
+    listed = api.client.get(f"/api/courses/{course_id}/documents").json()
+    assert [item["id"] for item in listed] == [retried["id"]]
+
+    # READY belge ise hâlâ mükerrer sayılır.
+    ready_data = _pdf("hazir-tekrar")
+    assert _upload(api, course_id, [("hazir.pdf", ready_data)]).status_code == 202
+    duplicate = _upload(api, course_id, [("hazir-kopya.pdf", ready_data)])
+    assert duplicate.status_code == 409
+    error = duplicate.json()["error"]
+    assert error["code"] == "conflict"
+    assert error["details"]["status"] == "ready"
+
+
 def test_upload_rejects_non_pdf(api: SimpleNamespace) -> None:
     course_id = _course(api)
     response = api.client.post(

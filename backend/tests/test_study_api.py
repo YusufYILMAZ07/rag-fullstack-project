@@ -377,3 +377,32 @@ async def test_study_service_retries_broken_json_once(settings) -> None:
 
     assert llm.calls == 2
     assert [card.front for card in result.cards] == ["Türev nedir?"]
+
+
+class EmptyLlm:
+    """Her çağrıda geçerli ama boş JSON döndürür (kart/soru yok)."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    @property
+    def model(self) -> str:
+        return "qwen2.5:3b"
+
+    async def chat(self, messages, *, temperature=None, format=None) -> str:
+        self.calls += 1
+        return '{"cards": [], "questions": []}'
+
+
+async def test_study_service_raises_when_only_quiz_requested_but_empty(settings) -> None:
+    """``card_count=0, question_count>0`` iken boş yanıt sessizce yutulmamalı."""
+    llm = EmptyLlm()
+    service = StudyService(settings, llm)  # type: ignore[arg-type]
+
+    with pytest.raises(UpstreamError) as excinfo:
+        await service.generate(
+            source_text=LONG_TEXT, course_name="Analiz", card_count=0, question_count=1
+        )
+
+    assert "quiz" in excinfo.value.message.lower()
+    assert llm.calls == 2  # boş JSON için bir kez yeniden denendi
