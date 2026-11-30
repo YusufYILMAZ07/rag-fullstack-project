@@ -195,6 +195,10 @@ def test_retrieval_cli_validates_chunk_configs(tmp_path: Path) -> None:
         (300, 60),
         (900, 180),
     ]
+    assert benchmark_retrieval.parse_chunk_configs("300/60, 900/180") == [
+        (300, 60),
+        (900, 180),
+    ]
     with pytest.raises(ValueError):
         benchmark_retrieval.parse_chunk_configs("900")
     with pytest.raises(ValueError):

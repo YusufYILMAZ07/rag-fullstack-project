@@ -58,15 +58,21 @@ def default_chunk_configs() -> str:
 
 
 def parse_chunk_configs(raw: str) -> list[tuple[int, int]]:
-    """``"300:60,900:180"`` metnini doğrulanmış ``(boyut, örtüşme)`` listesine çevirir."""
+    """``"300:60,900/180"`` metnini doğrulanmış ``(boyut, örtüşme)`` listesine çevirir.
+
+    Ayırıcı olarak ``:`` veya ``/`` kabul edilir; böylece raporlardaki ``300/60``
+    gösterimi doğrudan komut satırına yazılabilir.
+    """
     configs: list[tuple[int, int]] = []
     for item in (raw or "").split(","):
         item = item.strip()
         if not item:
             continue
-        size_raw, separator, overlap_raw = item.partition(":")
+        size_raw, separator, overlap_raw = item.replace("/", ":").partition(":")
         if not separator:
-            raise ValueError(f"Parçalama ayarı 'boyut:örtüşme' olmalı: {item!r}")
+            raise ValueError(
+                f"Parçalama ayarı 'boyut:örtüşme' veya 'boyut/örtüşme' olmalı: {item!r}"
+            )
         size, overlap = int(size_raw), int(overlap_raw)
         if size < 100:
             raise ValueError(f"Parça boyutu en az 100 olmalı: {size}")
@@ -249,7 +255,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--chunk-configs",
         default=default_chunk_configs(),
-        help="Virgülle ayrılmış 'boyut:örtüşme' listesi",
+        help=(
+            "Virgülle ayrılmış parçalama ayarları; 'boyut:örtüşme' veya "
+            f"'boyut/örtüşme' (varsayılan {default_chunk_configs()})"
+        ),
     )
     parser.add_argument(
         "--output", type=Path, default=DEFAULT_OUTPUT, help="JSON çıktı yolu"
