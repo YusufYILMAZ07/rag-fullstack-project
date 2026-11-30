@@ -1,0 +1,6844 @@
+{
+  "benchmark": "retrieval",
+  "version": 1,
+  "generated_at": "2026-11-30T17:25:10+00:00",
+  "mode": "mock",
+  "embedder": "mock-hash-256d",
+  "top_k": 5,
+  "k_values": [
+    1,
+    3,
+    5
+  ],
+  "documents": [
+    {
+      "file_name": "Kalkulus.pdf",
+      "page_count": 6
+    },
+    {
+      "file_name": "LineerCebir.pdf",
+      "page_count": 5
+    },
+    {
+      "file_name": "Olasilik.pdf",
+      "page_count": 4
+    }
+  ],
+  "page_count": 15,
+  "questions": {
+    "answerable": 20,
+    "unanswerable": 5,
+    "total": 25
+  },
+  "peak_ram_mb": 104.4,
+  "configs": [
+    {
+      "chunk_size": 300,
+      "chunk_overlap": 60,
+      "chunk_count": 31,
+      "index_seconds": 0.0152,
+      "methods": {
+        "vector_only": {
+          "recall_at_1": 0.75,
+          "recall_at_3": 0.95,
+          "recall_at_5": 1.0,
+          "mrr": 0.8625,
+          "ndcg_at_5": 0.8977197786179613,
+          "avg_latency_ms": 0.6605836000005638,
+          "median_latency_ms": 0.6392184999413075,
+          "queries": 20
+        },
+        "bm25_only": {
+          "recall_at_1": 0.75,
+          "recall_at_3": 0.85,
+          "recall_at_5": 0.9,
+          "mrr": 0.8099999999999999,
+          "ndcg_at_5": 0.8324356157188728,
+          "avg_latency_ms": 0.14784095001232345,
+          "median_latency_ms": 0.11743949994524883,
+          "queries": 20
+        },
+        "hybrid_rrf": {
+          "recall_at_1": 0.85,
+          "recall_at_3": 0.9,
+          "recall_at_5": 0.95,
+          "mrr": 0.8766666666666667,
+          "ndcg_at_5": 0.894342640361727,
+          "avg_latency_ms": 0.7823432500117633,
+          "median_latency_ms": 0.7803065000189235,
+          "queries": 20
+        }
+      },
+      "per_question": {
+        "vector_only": [
+          {
+            "id": "q01",
+            "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.871,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.4191
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.3214
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.316
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2307
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.1916
+              }
+            ]
+          },
+          {
+            "id": "q02",
+            "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.727,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.4337
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.429
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.3359
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.2637
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2448
+              }
+            ]
+          },
+          {
+            "id": "q03",
+            "question": "Türevin limit tanımı nedir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.753,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.4925
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.4669
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.4207
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.4189
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.4011
+              }
+            ]
+          },
+          {
+            "id": "q04",
+            "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.782,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.3637
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.3288
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.3179
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.269
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.2577
+              }
+            ]
+          },
+          {
+            "id": "q05",
+            "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.686,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.3025
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.2632
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2431
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.2257
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2251
+              }
+            ]
+          },
+          {
+            "id": "q06",
+            "question": "Riemann integrali nasıl tanımlanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.603,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.3407
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.303
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2106
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.204
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.2004
+              }
+            ]
+          },
+          {
+            "id": "q07",
+            "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.689,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.5506
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.4834
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.4694
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.4556
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.4506
+              }
+            ]
+          },
+          {
+            "id": "q08",
+            "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6
+              }
+            ],
+            "latency_ms": 0.683,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.5892
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.3421
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.2741
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.2538
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.2457
+              }
+            ]
+          },
+          {
+            "id": "q09",
+            "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.624,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.3172
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.2987
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.1682
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.1276
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.1216
+              }
+            ]
+          },
+          {
+            "id": "q10",
+            "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.601,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.3597
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.3274
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.3012
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.2644
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.2501
+              }
+            ]
+          },
+          {
+            "id": "q11",
+            "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.599,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.4323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.4215
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.4082
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.3701
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.2915
+              }
+            ]
+          },
+          {
+            "id": "q12",
+            "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.658,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.4018
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.3406
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.3232
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.3107
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.2756
+              }
+            ]
+          },
+          {
+            "id": "q13",
+            "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.635,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.38
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.2487
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.2098
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.2032
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.1965
+              }
+            ]
+          },
+          {
+            "id": "q14",
+            "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.624,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.3809
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.181
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.1531
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.1389
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.1183
+              }
+            ]
+          },
+          {
+            "id": "q15",
+            "question": "Olasılık aksiyomları nelerdir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.582,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.7028
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.5621
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.5472
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.5378
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.4526
+              }
+            ]
+          },
+          {
+            "id": "q16",
+            "question": "Koşullu olasılık formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.573,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.6299
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.5607
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.5341
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.4965
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.4323
+              }
+            ]
+          },
+          {
+            "id": "q17",
+            "question": "Bayes teoremi nasıl ifade edilir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.596,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.5298
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.4545
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.3982
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.3799
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.375
+              }
+            ]
+          },
+          {
+            "id": "q18",
+            "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.643,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.4588
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.3723
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.2909
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.2348
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2129
+              }
+            ]
+          },
+          {
+            "id": "q19",
+            "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.635,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.3527
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.1924
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.1504
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.1265
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.1075
+              }
+            ]
+          },
+          {
+            "id": "q20",
+            "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.646,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.4027
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.2654
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.2615
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2289
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.1861
+              }
+            ]
+          }
+        ],
+        "bm25_only": [
+          {
+            "id": "q01",
+            "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.601,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 7.5635
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 6.9935
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 3.5474
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 3.5052
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 2.1976
+              }
+            ]
+          },
+          {
+            "id": "q02",
+            "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.175,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 4.0382
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 3.7523
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 3.5474
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 3.3386
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 2.8751
+              }
+            ]
+          },
+          {
+            "id": "q03",
+            "question": "Türevin limit tanımı nedir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.138,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 4.6053
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 1.593
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 1.3785
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 1.2946
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 1.1863
+              }
+            ]
+          },
+          {
+            "id": "q04",
+            "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.124,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 5.4994
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 4.1937
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 3.5474
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.2775
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 2.006
+              }
+            ]
+          },
+          {
+            "id": "q05",
+            "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.113,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 5.5013
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 4.3382
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 3.5474
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 2.8751
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 2.6588
+              }
+            ]
+          },
+          {
+            "id": "q06",
+            "question": "Riemann integrali nasıl tanımlanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.109,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 4.5852
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 2.4957
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 2.1976
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.1691
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 2.0507
+              }
+            ]
+          },
+          {
+            "id": "q07",
+            "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.154,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 8.5159
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 6.0444
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 4.6248
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 3.8742
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 3.002
+              }
+            ]
+          },
+          {
+            "id": "q08",
+            "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6
+              }
+            ],
+            "latency_ms": 0.16,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 15.5488
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 5.5013
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 5.2246
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.0413
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.9859
+              }
+            ]
+          },
+          {
+            "id": "q09",
+            "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.115,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 5.5013
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 4.9883
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 3.6674
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.0413
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.9859
+              }
+            ]
+          },
+          {
+            "id": "q10",
+            "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.145,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 2.9553
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 2.7272
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.2144
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 2.2144
+              }
+            ]
+          },
+          {
+            "id": "q11",
+            "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.105,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 2.7272
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.2144
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 2.2144
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.1691
+              }
+            ]
+          },
+          {
+            "id": "q12",
+            "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.112,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 7.5635
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 6.9935
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 6.0008
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 3.5052
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.2144
+              }
+            ]
+          },
+          {
+            "id": "q13",
+            "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.119,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 10.1897
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.0896
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 1.6818
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 1.552
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 1.4408
+              }
+            ]
+          },
+          {
+            "id": "q14",
+            "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.099,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 3.9454
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.2775
+              }
+            ]
+          },
+          {
+            "id": "q15",
+            "question": "Olasılık aksiyomları nelerdir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.127,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 6.5914
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 2.5946
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 2.298
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 2.2551
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 2.0623
+              }
+            ]
+          },
+          {
+            "id": "q16",
+            "question": "Koşullu olasılık formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.116,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 6.0996
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 2.7148
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 2.5946
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 2.5197
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 2.298
+              }
+            ]
+          },
+          {
+            "id": "q17",
+            "question": "Bayes teoremi nasıl ifade edilir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.11,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 3.7871
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 3.3317
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.2775
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 2.2188
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 2.0413
+              }
+            ]
+          },
+          {
+            "id": "q18",
+            "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.12,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 16.1026
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.0413
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.9859
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 1.9632
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 1.8088
+              }
+            ]
+          },
+          {
+            "id": "q19",
+            "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.105,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 9.1172
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 2.7148
+              }
+            ]
+          },
+          {
+            "id": "q20",
+            "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.11,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 7.231
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 2.2617
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 2.2188
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 2.0838
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.8477
+              }
+            ]
+          }
+        ],
+        "hybrid_rrf": [
+          {
+            "id": "q01",
+            "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.836,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.032
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0308
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.029
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0284
+              }
+            ]
+          },
+          {
+            "id": "q02",
+            "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.871,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0317
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0303
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0303
+              }
+            ]
+          },
+          {
+            "id": "q03",
+            "question": "Türevin limit tanımı nedir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.742,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0325
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0308
+              }
+            ]
+          },
+          {
+            "id": "q04",
+            "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.818,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.0325
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.032
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.032
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0291
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0291
+              }
+            ]
+          },
+          {
+            "id": "q05",
+            "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.813,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0304
+              }
+            ]
+          },
+          {
+            "id": "q06",
+            "question": "Riemann integrali nasıl tanımlanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.714,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0325
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0306
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0302
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.03
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.028
+              }
+            ]
+          },
+          {
+            "id": "q07",
+            "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.874,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0325
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.032
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0306
+              }
+            ]
+          },
+          {
+            "id": "q08",
+            "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6
+              }
+            ],
+            "latency_ms": 0.842,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.032
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.031
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0301
+              }
+            ]
+          },
+          {
+            "id": "q09",
+            "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.78,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0325
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0325
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0306
+              }
+            ]
+          },
+          {
+            "id": "q10",
+            "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.752,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0325
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0318
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0305
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0159
+              }
+            ]
+          },
+          {
+            "id": "q11",
+            "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.714,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0315
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0308
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.029
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0164
+              }
+            ]
+          },
+          {
+            "id": "q12",
+            "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.799,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0325
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.032
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0305
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0301
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0291
+              }
+            ]
+          },
+          {
+            "id": "q13",
+            "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.788,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.031
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0303
+              }
+            ]
+          },
+          {
+            "id": "q14",
+            "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.755,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0159
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0156
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0154
+              }
+            ]
+          },
+          {
+            "id": "q15",
+            "question": "Olasılık aksiyomları nelerdir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.709,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0312
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.031
+              }
+            ]
+          },
+          {
+            "id": "q16",
+            "question": "Koşullu olasılık formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.737,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0317
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0308
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0308
+              }
+            ]
+          },
+          {
+            "id": "q17",
+            "question": "Bayes teoremi nasıl ifade edilir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.743,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0305
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0302
+              }
+            ]
+          },
+          {
+            "id": "q18",
+            "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.799,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0303
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.03
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0279
+              }
+            ]
+          },
+          {
+            "id": "q19",
+            "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.779,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0311
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0161
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0159
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0156
+              }
+            ]
+          },
+          {
+            "id": "q20",
+            "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.781,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.032
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.031
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0308
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chunk_size": 500,
+      "chunk_overlap": 100,
+      "chunk_count": 16,
+      "index_seconds": 0.0119,
+      "methods": {
+        "vector_only": {
+          "recall_at_1": 0.85,
+          "recall_at_3": 0.95,
+          "recall_at_5": 0.95,
+          "mrr": 0.9,
+          "ndcg_at_5": 0.9130929753571457,
+          "avg_latency_ms": 0.4852792000065165,
+          "median_latency_ms": 0.44245050003155484,
+          "queries": 20
+        },
+        "bm25_only": {
+          "recall_at_1": 0.85,
+          "recall_at_3": 0.85,
+          "recall_at_5": 0.9,
+          "mrr": 0.86,
+          "ndcg_at_5": 0.869342640361727,
+          "avg_latency_ms": 0.12285740002084822,
+          "median_latency_ms": 0.11391800001092633,
+          "queries": 20
+        },
+        "hybrid_rrf": {
+          "recall_at_1": 0.8,
+          "recall_at_3": 0.85,
+          "recall_at_5": 0.95,
+          "mrr": 0.845,
+          "ndcg_at_5": 0.8702317684020271,
+          "avg_latency_ms": 0.5613156500032801,
+          "median_latency_ms": 0.5560430000173255,
+          "queries": 20
+        }
+      },
+      "per_question": {
+        "vector_only": [
+          {
+            "id": "q01",
+            "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.711,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.4591
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.2023
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.1863
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.18
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.1545
+              }
+            ]
+          },
+          {
+            "id": "q02",
+            "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.726,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.3641
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.327
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.2621
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.2391
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.2342
+              }
+            ]
+          },
+          {
+            "id": "q03",
+            "question": "Türevin limit tanımı nedir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.369,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.3698
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.3353
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.2879
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.2854
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.2758
+              }
+            ]
+          },
+          {
+            "id": "q04",
+            "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.489,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.3426
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.28
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.2577
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.1753
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.1624
+              }
+            ]
+          },
+          {
+            "id": "q05",
+            "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.555,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.2623
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2397
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.1978
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.1797
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.1792
+              }
+            ]
+          },
+          {
+            "id": "q06",
+            "question": "Riemann integrali nasıl tanımlanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.663,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.2647
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2199
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.1867
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.1564
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.1495
+              }
+            ]
+          },
+          {
+            "id": "q07",
+            "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.794,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.537
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.4815
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.4506
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.4422
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.3587
+              }
+            ]
+          },
+          {
+            "id": "q08",
+            "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6
+              }
+            ],
+            "latency_ms": 0.468,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.5327
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.2657
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.2193
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.165
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1166
+              }
+            ]
+          },
+          {
+            "id": "q09",
+            "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.44,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.3666
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.1503
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.1391
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.1003
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0762
+              }
+            ]
+          },
+          {
+            "id": "q10",
+            "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.392,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.3566
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.2467
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.2115
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1712
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.1108
+              }
+            ]
+          },
+          {
+            "id": "q11",
+            "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.401,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.3922
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.2998
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.2606
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.2144
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1676
+              }
+            ]
+          },
+          {
+            "id": "q12",
+            "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.452,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.283
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.2426
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.235
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.2031
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.1894
+              }
+            ]
+          },
+          {
+            "id": "q13",
+            "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.453,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.4186
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.1837
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.1784
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.1469
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.1063
+              }
+            ]
+          },
+          {
+            "id": "q14",
+            "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.409,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.3613
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.1705
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.1451
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0904
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0854
+              }
+            ]
+          },
+          {
+            "id": "q15",
+            "question": "Olasılık aksiyomları nelerdir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.355,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.6546
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.57
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.3473
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.3087
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.1688
+              }
+            ]
+          },
+          {
+            "id": "q16",
+            "question": "Koşullu olasılık formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.383,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.6138
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.5383
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.2993
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2673
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.1738
+              }
+            ]
+          },
+          {
+            "id": "q17",
+            "question": "Bayes teoremi nasıl ifade edilir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.369,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.524
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.3813
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.3288
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2782
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.1905
+              }
+            ]
+          },
+          {
+            "id": "q18",
+            "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.445,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2932
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.2453
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.224
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.2012
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1728
+              }
+            ]
+          },
+          {
+            "id": "q19",
+            "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.412,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2734
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.143
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.1075
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.088
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0688
+              }
+            ]
+          },
+          {
+            "id": "q20",
+            "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.42,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.3553
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2043
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.1678
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.1652
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1369
+              }
+            ]
+          }
+        ],
+        "bm25_only": [
+          {
+            "id": "q01",
+            "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.213,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 6.2344
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 4.2211
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 3.2875
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.3419
+              }
+            ]
+          },
+          {
+            "id": "q02",
+            "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.133,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 5.2461
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 3.4148
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.5156
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.3419
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.6648
+              }
+            ]
+          },
+          {
+            "id": "q03",
+            "question": "Türevin limit tanımı nedir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.115,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 3.3438
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 1.2259
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.9732
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.9171
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.7601
+              }
+            ]
+          },
+          {
+            "id": "q04",
+            "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.117,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 6.3171
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.3419
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.1599
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.8948
+              }
+            ]
+          },
+          {
+            "id": "q05",
+            "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.115,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 6.0402
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 4.1435
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 2.2869
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 2.1842
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 2.0193
+              }
+            ]
+          },
+          {
+            "id": "q06",
+            "question": "Riemann integrali nasıl tanımlanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.125,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 4.2421
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 1.8491
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 1.7332
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.6648
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 1.5431
+              }
+            ]
+          },
+          {
+            "id": "q07",
+            "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.123,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 8.7172
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 6.3869
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 4.1641
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 2.1448
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 2.0749
+              }
+            ]
+          },
+          {
+            "id": "q08",
+            "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6
+              }
+            ],
+            "latency_ms": 0.113,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 13.6902
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 5.3003
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 4.5636
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.4001
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.3138
+              }
+            ]
+          },
+          {
+            "id": "q09",
+            "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.105,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 7.3689
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 3.6995
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.4001
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.3138
+              }
+            ]
+          },
+          {
+            "id": "q10",
+            "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.1,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 3.6113
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.0462
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 2.0193
+              }
+            ]
+          },
+          {
+            "id": "q11",
+            "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.105,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.0462
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 1.8491
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 1.8057
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 1.6684
+              }
+            ]
+          },
+          {
+            "id": "q12",
+            "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.109,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 6.2344
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 4.2211
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 4.0925
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 3.2875
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.0462
+              }
+            ]
+          },
+          {
+            "id": "q13",
+            "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.107,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 10.1206
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 1.4571
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 1.2046
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 1.1018
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 1.063
+              }
+            ]
+          },
+          {
+            "id": "q14",
+            "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.097,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 3.6321
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.1599
+              }
+            ]
+          },
+          {
+            "id": "q15",
+            "question": "Olasılık aksiyomları nelerdir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.108,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 6.0874
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 2.5175
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 2.3
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.9701
+              }
+            ]
+          },
+          {
+            "id": "q16",
+            "question": "Koşullu olasılık formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.126,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 6.2187
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 2.6624
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 2.6479
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 2.3
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.9701
+              }
+            ]
+          },
+          {
+            "id": "q17",
+            "question": "Bayes teoremi nasıl ifade edilir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.112,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 3.7869
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 2.9544
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.1599
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.883
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 1.8662
+              }
+            ]
+          },
+          {
+            "id": "q18",
+            "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.13,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 13.2945
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 1.8503
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 1.5431
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 1.5431
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.3138
+              }
+            ]
+          },
+          {
+            "id": "q19",
+            "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.199,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 7.6722
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 2.6624
+              }
+            ]
+          },
+          {
+            "id": "q20",
+            "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.107,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 6.4543
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.883
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 1.8717
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 1.8717
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 1.4576
+              }
+            ]
+          }
+        ],
+        "hybrid_rrf": [
+          {
+            "id": "q01",
+            "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.619,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0302
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0295
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0161
+              }
+            ]
+          },
+          {
+            "id": "q02",
+            "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.658,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0325
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0325
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.031
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.03
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0299
+              }
+            ]
+          },
+          {
+            "id": "q03",
+            "question": "Türevin limit tanımı nedir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.497,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.032
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.031
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0306
+              }
+            ]
+          },
+          {
+            "id": "q04",
+            "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.635,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0301
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0296
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0161
+              }
+            ]
+          },
+          {
+            "id": "q05",
+            "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.598,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.032
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0313
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0308
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.0301
+              }
+            ]
+          },
+          {
+            "id": "q06",
+            "question": "Riemann integrali nasıl tanımlanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.501,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0306
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.03
+              }
+            ]
+          },
+          {
+            "id": "q07",
+            "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.632,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0317
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0312
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.0308
+              }
+            ]
+          },
+          {
+            "id": "q08",
+            "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6
+              }
+            ],
+            "latency_ms": 0.59,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.032
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.032
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0299
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0291
+              }
+            ]
+          },
+          {
+            "id": "q09",
+            "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.545,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.032
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0312
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0161
+              }
+            ]
+          },
+          {
+            "id": "q10",
+            "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.533,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0313
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0159
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0156
+              }
+            ]
+          },
+          {
+            "id": "q11",
+            "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.501,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0325
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0317
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0312
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0311
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0164
+              }
+            ]
+          },
+          {
+            "id": "q12",
+            "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.576,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0313
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0299
+              }
+            ]
+          },
+          {
+            "id": "q13",
+            "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.55,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0315
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0303
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0295
+              }
+            ]
+          },
+          {
+            "id": "q14",
+            "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.543,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0159
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0156
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0154
+              }
+            ]
+          },
+          {
+            "id": "q15",
+            "question": "Olasılık aksiyomları nelerdir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.479,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0154
+              }
+            ]
+          },
+          {
+            "id": "q16",
+            "question": "Koşullu olasılık formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.509,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.032
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.031
+              }
+            ]
+          },
+          {
+            "id": "q17",
+            "question": "Bayes teoremi nasıl ifade edilir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.498,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.032
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0318
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.031
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0306
+              }
+            ]
+          },
+          {
+            "id": "q18",
+            "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.622,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0301
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0295
+              }
+            ]
+          },
+          {
+            "id": "q19",
+            "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.577,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0315
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0161
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0159
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0156
+              }
+            ]
+          },
+          {
+            "id": "q20",
+            "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.562,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0312
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chunk_size": 900,
+      "chunk_overlap": 180,
+      "chunk_count": 15,
+      "index_seconds": 0.0114,
+      "methods": {
+        "vector_only": {
+          "recall_at_1": 0.85,
+          "recall_at_3": 0.95,
+          "recall_at_5": 0.95,
+          "mrr": 0.9,
+          "ndcg_at_5": 0.9130929753571457,
+          "avg_latency_ms": 0.4207868500031964,
+          "median_latency_ms": 0.42477799996731846,
+          "queries": 20
+        },
+        "bm25_only": {
+          "recall_at_1": 0.85,
+          "recall_at_3": 0.85,
+          "recall_at_5": 0.9,
+          "mrr": 0.86,
+          "ndcg_at_5": 0.869342640361727,
+          "avg_latency_ms": 0.19953554999574408,
+          "median_latency_ms": 0.14751549997527036,
+          "queries": 20
+        },
+        "hybrid_rrf": {
+          "recall_at_1": 0.8,
+          "recall_at_3": 0.85,
+          "recall_at_5": 0.95,
+          "mrr": 0.845,
+          "ndcg_at_5": 0.8702317684020271,
+          "avg_latency_ms": 0.5903625000030388,
+          "median_latency_ms": 0.5846765000114829,
+          "queries": 20
+        }
+      },
+      "per_question": {
+        "vector_only": [
+          {
+            "id": "q01",
+            "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.435,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.4256
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.2023
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.18
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.1545
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.132
+              }
+            ]
+          },
+          {
+            "id": "q02",
+            "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.482,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.3641
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.3117
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.2621
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.2342
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.1967
+              }
+            ]
+          },
+          {
+            "id": "q03",
+            "question": "Türevin limit tanımı nedir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.348,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.3698
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.2879
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.2854
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.2455
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.2398
+              }
+            ]
+          },
+          {
+            "id": "q04",
+            "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.439,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.3426
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.28
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.1775
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.1753
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.1624
+              }
+            ]
+          },
+          {
+            "id": "q05",
+            "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.444,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.2623
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2397
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.1978
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.1792
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.1525
+              }
+            ]
+          },
+          {
+            "id": "q06",
+            "question": "Riemann integrali nasıl tanımlanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.374,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.2647
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.2199
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.1867
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.1564
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.1173
+              }
+            ]
+          },
+          {
+            "id": "q07",
+            "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.499,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.537
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.4815
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.4422
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.3587
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.2278
+              }
+            ]
+          },
+          {
+            "id": "q08",
+            "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6
+              }
+            ],
+            "latency_ms": 0.45,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.5327
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.2657
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.2193
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.165
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1166
+              }
+            ]
+          },
+          {
+            "id": "q09",
+            "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.405,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.3666
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.1503
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.1391
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.1003
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0762
+              }
+            ]
+          },
+          {
+            "id": "q10",
+            "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.378,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.3566
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.2467
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.2115
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1712
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.1108
+              }
+            ]
+          },
+          {
+            "id": "q11",
+            "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.364,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.3922
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.2998
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.2606
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.2144
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1676
+              }
+            ]
+          },
+          {
+            "id": "q12",
+            "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.433,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.283
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.2426
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.235
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.2031
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.1894
+              }
+            ]
+          },
+          {
+            "id": "q13",
+            "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.428,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.4186
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.1837
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.1784
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.1469
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.1063
+              }
+            ]
+          },
+          {
+            "id": "q14",
+            "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.405,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.3613
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.1705
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.1451
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0904
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0854
+              }
+            ]
+          },
+          {
+            "id": "q15",
+            "question": "Olasılık aksiyomları nelerdir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.35,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.6546
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.57
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.3473
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.3087
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.1688
+              }
+            ]
+          },
+          {
+            "id": "q16",
+            "question": "Koşullu olasılık formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.355,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.6138
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.5383
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.2993
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2673
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.1738
+              }
+            ]
+          },
+          {
+            "id": "q17",
+            "question": "Bayes teoremi nasıl ifade edilir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.383,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.524
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.3813
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.3288
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2782
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.1905
+              }
+            ]
+          },
+          {
+            "id": "q18",
+            "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.422,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2932
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.2453
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.224
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1728
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.1382
+              }
+            ]
+          },
+          {
+            "id": "q19",
+            "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.434,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2734
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.143
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.088
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0851
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0688
+              }
+            ]
+          },
+          {
+            "id": "q20",
+            "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.587,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.3553
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.2043
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.1678
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.1652
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.1369
+              }
+            ]
+          }
+        ],
+        "bm25_only": [
+          {
+            "id": "q01",
+            "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.281,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 5.4889
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 4.2008
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 3.2296
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.3524
+              }
+            ]
+          },
+          {
+            "id": "q02",
+            "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.173,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 4.6944
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 3.3947
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.4948
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.3524
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.6442
+              }
+            ]
+          },
+          {
+            "id": "q03",
+            "question": "Türevin limit tanımı nedir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.155,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 3.4668
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 1.3619
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 1.0264
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.852
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.8197
+              }
+            ]
+          },
+          {
+            "id": "q04",
+            "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.151,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 6.2376
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 2.3524
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.1754
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.8887
+              }
+            ]
+          },
+          {
+            "id": "q05",
+            "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.353,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 6.042
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 4.1262
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 2.299
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 2.1991
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 2.0082
+              }
+            ]
+          },
+          {
+            "id": "q06",
+            "question": "Riemann integrali nasıl tanımlanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.154,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 4.2466
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 1.8448
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 1.7091
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.6442
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 1.5282
+              }
+            ]
+          },
+          {
+            "id": "q07",
+            "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.148,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 8.9706
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 6.6582
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 3.3514
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 2.4116
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 2.3349
+              }
+            ]
+          },
+          {
+            "id": "q08",
+            "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6
+              }
+            ],
+            "latency_ms": 0.12,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 13.5694
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 5.2675
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 4.5287
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.3723
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.2907
+              }
+            ]
+          },
+          {
+            "id": "q09",
+            "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.112,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 7.3125
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 3.6489
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.3723
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.2907
+              }
+            ]
+          },
+          {
+            "id": "q10",
+            "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.147,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 3.6057
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.034
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 2.0082
+              }
+            ]
+          },
+          {
+            "id": "q11",
+            "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.11,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.034
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 1.8448
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 1.8029
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 1.67
+              }
+            ]
+          },
+          {
+            "id": "q12",
+            "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.107,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 5.4889
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 4.2008
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 4.1019
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 3.2296
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 2.034
+              }
+            ]
+          },
+          {
+            "id": "q13",
+            "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.107,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 10.1368
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 1.4129
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 1.17
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 1.0737
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 1.0371
+              }
+            ]
+          },
+          {
+            "id": "q14",
+            "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.099,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 3.6066
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.1754
+              }
+            ]
+          },
+          {
+            "id": "q15",
+            "question": "Olasılık aksiyomları nelerdir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.122,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 5.9752
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 2.4286
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 2.2289
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.9157
+              }
+            ]
+          },
+          {
+            "id": "q16",
+            "question": "Koşullu olasılık formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.884,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 6.1007
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 2.6619
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 2.5516
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 2.2289
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 1.9157
+              }
+            ]
+          },
+          {
+            "id": "q17",
+            "question": "Bayes teoremi nasıl ifade edilir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.163,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 3.6793
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 2.8968
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 2.1754
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.8346
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 1.4265
+              }
+            ]
+          },
+          {
+            "id": "q18",
+            "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.317,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 13.2599
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 1.8041
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 1.5282
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 1.5282
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.2907
+              }
+            ]
+          },
+          {
+            "id": "q19",
+            "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.14,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 7.6826
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 2.6619
+              }
+            ]
+          },
+          {
+            "id": "q20",
+            "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.145,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 6.4262
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 1.8665
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 1.8665
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 1.8346
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 1.4265
+              }
+            ]
+          }
+        ],
+        "hybrid_rrf": [
+          {
+            "id": "q01",
+            "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.63,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0304
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0297
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0161
+              }
+            ]
+          },
+          {
+            "id": "q02",
+            "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.647,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0325
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0325
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0312
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0302
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0301
+              }
+            ]
+          },
+          {
+            "id": "q03",
+            "question": "Türevin limit tanımı nedir?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.552,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.031
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.031
+              }
+            ]
+          },
+          {
+            "id": "q04",
+            "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.636,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0318
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0303
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0298
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0161
+              }
+            ]
+          },
+          {
+            "id": "q05",
+            "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.608,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.032
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0313
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.031
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.0303
+              }
+            ]
+          },
+          {
+            "id": "q06",
+            "question": "Riemann integrali nasıl tanımlanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.556,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0308
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0304
+              }
+            ]
+          },
+          {
+            "id": "q07",
+            "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.685,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 3,
+                "score": 0.031
+              }
+            ]
+          },
+          {
+            "id": "q08",
+            "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6
+              }
+            ],
+            "latency_ms": 0.61,
+            "ranked": [
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.032
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.032
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0299
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0293
+              }
+            ]
+          },
+          {
+            "id": "q09",
+            "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.623,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.032
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0312
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0161
+              }
+            ]
+          },
+          {
+            "id": "q10",
+            "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.535,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0313
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0159
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0156
+              }
+            ]
+          },
+          {
+            "id": "q11",
+            "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.565,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0325
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0317
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0312
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0311
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0164
+              }
+            ]
+          },
+          {
+            "id": "q12",
+            "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.646,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0313
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0299
+              }
+            ]
+          },
+          {
+            "id": "q13",
+            "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.586,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0315
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0303
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0295
+              }
+            ]
+          },
+          {
+            "id": "q14",
+            "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+            "gold": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5
+              }
+            ],
+            "latency_ms": 0.573,
+            "ranked": [
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0328
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0323
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 1,
+                "score": 0.0159
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 3,
+                "score": 0.0156
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0154
+              }
+            ]
+          },
+          {
+            "id": "q15",
+            "question": "Olasılık aksiyomları nelerdir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1
+              }
+            ],
+            "latency_ms": 0.506,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 5,
+                "score": 0.0154
+              }
+            ]
+          },
+          {
+            "id": "q16",
+            "question": "Koşullu olasılık formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.55,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.032
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.031
+              }
+            ]
+          },
+          {
+            "id": "q17",
+            "question": "Bayes teoremi nasıl ifade edilir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2
+              }
+            ],
+            "latency_ms": 0.515,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.032
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0318
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.031
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0308
+              }
+            ]
+          },
+          {
+            "id": "q18",
+            "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.617,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 6,
+                "score": 0.0323
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 1,
+                "score": 0.0303
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0297
+              }
+            ]
+          },
+          {
+            "id": "q19",
+            "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3
+              }
+            ],
+            "latency_ms": 0.583,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 5,
+                "score": 0.0315
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 2,
+                "score": 0.0161
+              },
+              {
+                "file_name": "LineerCebir.pdf",
+                "page": 4,
+                "score": 0.0159
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 1,
+                "score": 0.0156
+              }
+            ]
+          },
+          {
+            "id": "q20",
+            "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+            "gold": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4
+              }
+            ],
+            "latency_ms": 0.583,
+            "ranked": [
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 4,
+                "score": 0.0328
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 2,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Kalkulus.pdf",
+                "page": 4,
+                "score": 0.0315
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 3,
+                "score": 0.0313
+              },
+              {
+                "file_name": "Olasilik.pdf",
+                "page": 2,
+                "score": 0.0313
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

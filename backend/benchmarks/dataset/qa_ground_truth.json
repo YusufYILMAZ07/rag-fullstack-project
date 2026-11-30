@@ -1,0 +1,215 @@
+{
+  "dataset": "academic-rag-tr-v1",
+  "version": 1,
+  "description": "20 yanıtlanabilir + 5 yanıtsız Türkçe akademik soru; sayfa etiketleri sentetik korpusla birebir eşleşir.",
+  "documents": [
+    {"doc_id": "doc-kalkulus", "file_name": "Kalkulus.pdf", "page_count": 6,
+     "topics": ["limit", "süreklilik", "türev", "integral"]},
+    {"doc_id": "doc-lineer-cebir", "file_name": "LineerCebir.pdf", "page_count": 5,
+     "topics": ["vektör", "matris", "determinant", "özdeğer"]},
+    {"doc_id": "doc-olasilik", "file_name": "Olasilik.pdf", "page_count": 4,
+     "topics": ["olasılık", "Bayes", "varyans", "normal dağılım"]}
+  ],
+  "questions": [
+    {
+      "id": "q01",
+      "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+      "answerable": true,
+      "gold": [{"file_name": "Kalkulus.pdf", "page": 1}],
+      "keywords": ["soldan limit", "sağdan limit", "eşit"],
+      "reference_answer": "Limitin var olması için soldan limit ile sağdan limitin eşit olması gerekir."
+    },
+    {
+      "id": "q02",
+      "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+      "answerable": true,
+      "gold": [{"file_name": "Kalkulus.pdf", "page": 1}],
+      "keywords": ["tanımlı", "limiti", "f(a)"],
+      "reference_answer": "Fonksiyon a noktasında tanımlı, limiti var ve limit değeri f(a) değerine eşit olmalıdır."
+    },
+    {
+      "id": "q03",
+      "question": "Türevin limit tanımı nedir?",
+      "answerable": true,
+      "gold": [{"file_name": "Kalkulus.pdf", "page": 2}],
+      "keywords": ["f(a+h)", "f(a)", "h"],
+      "reference_answer": "f'(a) = lim_{h→0} [f(a+h) − f(a)] / h limitidir."
+    },
+    {
+      "id": "q04",
+      "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+      "answerable": true,
+      "gold": [{"file_name": "Kalkulus.pdf", "page": 3}],
+      "keywords": ["f'(g(x))", "g'(x)"],
+      "reference_answer": "y=f(g(x)) ise dy/dx = f'(g(x))·g'(x) olur."
+    },
+    {
+      "id": "q05",
+      "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+      "answerable": true,
+      "gold": [{"file_name": "Kalkulus.pdf", "page": 3}],
+      "keywords": ["u'v", "uv'"],
+      "reference_answer": "Çarpım kuralı: (u·v)' = u'v + uv'."
+    },
+    {
+      "id": "q06",
+      "question": "Riemann integrali nasıl tanımlanır?",
+      "answerable": true,
+      "gold": [{"file_name": "Kalkulus.pdf", "page": 4}],
+      "keywords": ["alt aralığa", "limit"],
+      "reference_answer": "Aralığın n eşit alt aralığa bölünmesiyle kurulan toplamların n→∞ limitidir."
+    },
+    {
+      "id": "q07",
+      "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+      "answerable": true,
+      "gold": [{"file_name": "Kalkulus.pdf", "page": 5}],
+      "keywords": ["F'(x)=f(x)", "tersi"],
+      "reference_answer": "Türev ile integral işlemlerinin birbirinin tersi olduğunu gösterir: F'(x)=f(x)."
+    },
+    {
+      "id": "q08",
+      "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+      "answerable": true,
+      "gold": [{"file_name": "Kalkulus.pdf", "page": 6}],
+      "keywords": ["|f(x)−g(x)|", "dx"],
+      "reference_answer": "∫_a^b |f(x)−g(x)| dx integrali ile hesaplanır."
+    },
+    {
+      "id": "q09",
+      "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+      "answerable": true,
+      "gold": [{"file_name": "LineerCebir.pdf", "page": 1}],
+      "keywords": ["u1v1", "u2v2"],
+      "reference_answer": "u=(u1,u2) ve v=(v1,v2) için u·v = u1v1 + u2v2."
+    },
+    {
+      "id": "q10",
+      "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+      "answerable": true,
+      "gold": [{"file_name": "LineerCebir.pdf", "page": 2}],
+      "keywords": ["(A^T)^T=A", "(AB)^T=B^T A^T"],
+      "reference_answer": "(A^T)^T=A ve (AB)^T=B^T A^T eşitlikleri geçerlidir."
+    },
+    {
+      "id": "q11",
+      "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+      "answerable": true,
+      "gold": [{"file_name": "LineerCebir.pdf", "page": 3}],
+      "keywords": ["ad−bc"],
+      "reference_answer": "A=[[a,b],[c,d]] için det(A)=ad−bc olur."
+    },
+    {
+      "id": "q12",
+      "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+      "answerable": true,
+      "gold": [{"file_name": "LineerCebir.pdf", "page": 3}],
+      "keywords": ["det(A)", "sıfırdan farklı"],
+      "reference_answer": "Determinant sıfırdan farklıysa, yani det(A)≠0 ise matris tersinirdir."
+    },
+    {
+      "id": "q13",
+      "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+      "answerable": true,
+      "gold": [{"file_name": "LineerCebir.pdf", "page": 4}],
+      "keywords": ["üst üçgen", "geri yerine koyma"],
+      "reference_answer": "Satır işlemleriyle katsayı matrisi üst üçgen forma getirilir, sonra geri yerine koyma uygulanır."
+    },
+    {
+      "id": "q14",
+      "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+      "answerable": true,
+      "gold": [{"file_name": "LineerCebir.pdf", "page": 5}],
+      "keywords": ["A·x = λ·x", "sıfırdan farklı"],
+      "reference_answer": "A·x = λ·x denklemini sağlayan sıfırdan farklı x vektörü özvektör, λ sayısı özdeğerdir."
+    },
+    {
+      "id": "q15",
+      "question": "Olasılık aksiyomları nelerdir?",
+      "answerable": true,
+      "gold": [{"file_name": "Olasilik.pdf", "page": 1}],
+      "keywords": ["0≤P(A)≤1", "P(S)=1"],
+      "reference_answer": "0≤P(A)≤1, P(S)=1 ve ayrık olaylar için P(A∪B)=P(A)+P(B) aksiyomları geçerlidir."
+    },
+    {
+      "id": "q16",
+      "question": "Koşullu olasılık formülü nedir?",
+      "answerable": true,
+      "gold": [{"file_name": "Olasilik.pdf", "page": 2}],
+      "keywords": ["P(B|A)", "P(A∩B)", "P(A)"],
+      "reference_answer": "P(A)>0 için P(B|A)=P(A∩B)/P(A) olur."
+    },
+    {
+      "id": "q17",
+      "question": "Bayes teoremi nasıl ifade edilir?",
+      "answerable": true,
+      "gold": [{"file_name": "Olasilik.pdf", "page": 2}],
+      "keywords": ["P(B|A)", "P(A)/P(B)"],
+      "reference_answer": "Bayes teoremi: P(A|B)=P(B|A)·P(A)/P(B)."
+    },
+    {
+      "id": "q18",
+      "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+      "answerable": true,
+      "gold": [{"file_name": "Olasilik.pdf", "page": 3}],
+      "keywords": ["Σ x·P(X=x)", "∫ x·f(x) dx"],
+      "reference_answer": "Kesikli durumda E(X)=Σ x·P(X=x), sürekli durumda E(X)=∫ x·f(x) dx."
+    },
+    {
+      "id": "q19",
+      "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+      "answerable": true,
+      "gold": [{"file_name": "Olasilik.pdf", "page": 3}],
+      "keywords": ["E(X^2)−[E(X)]^2", "Var(X)"],
+      "reference_answer": "Var(X)=E(X^2)−[E(X)]^2 eşitliği geçerlidir."
+    },
+    {
+      "id": "q20",
+      "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+      "answerable": true,
+      "gold": [{"file_name": "Olasilik.pdf", "page": 4}],
+      "keywords": ["%68", "%95", "%99.7"],
+      "reference_answer": "μ±σ yaklaşık %68, μ±2σ %95, μ±3σ %99.7 olasılık içerir."
+    },
+    {
+      "id": "u01",
+      "question": "Kuantum kromodinamiğinde gluonların renk yükü nasıl taşınır?",
+      "answerable": false,
+      "gold": [],
+      "keywords": [],
+      "reference_answer": ""
+    },
+    {
+      "id": "u02",
+      "question": "Python pandas kütüphanesinde DataFrame pivot tablosu nasıl oluşturulur?",
+      "answerable": false,
+      "gold": [],
+      "keywords": [],
+      "reference_answer": ""
+    },
+    {
+      "id": "u03",
+      "question": "Osmanlı Devleti hangi tarihte kurulmuştur?",
+      "answerable": false,
+      "gold": [],
+      "keywords": [],
+      "reference_answer": ""
+    },
+    {
+      "id": "u04",
+      "question": "Fotosentez sırasında klorofil hangi dalga boyundaki ışığı soğurur?",
+      "answerable": false,
+      "gold": [],
+      "keywords": [],
+      "reference_answer": ""
+    },
+    {
+      "id": "u05",
+      "question": "Bu materyalde 2024 final sınavının çözümleri yer alıyor mu?",
+      "answerable": false,
+      "gold": [],
+      "keywords": [],
+      "reference_answer": ""
+    }
+  ]
+}

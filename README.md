@@ -4,9 +4,10 @@
 > PDF içeriğiyle **kaynak atıflı soru-cevap** yapan ve **internet bağlantısı olmadan**
 > çalışan bir bitirme projesi.
 
-**Durum:** Adım 3/4 tamamlandı — backend `/api` sözleşmesi (ders, belge, not, sohbet,
-çalışma) ve Flutter + `drift` tabanlı **%100 offline-first** istemci (5 modül, SSE canlı
-akışlar, çevrimdışı SM-2 kuyruğu) hazır. Sırada: Adım 4 (RAG benchmark + tez metni).
+**Durum:** Adım 4/4 tamamlandı — backend `/api` sözleşmesi (ders, belge, not, sohbet,
+çalışma), Flutter + `drift` tabanlı **%100 offline-first** istemci ve **RAG benchmark
+paketi** (sentetik Türkçe korpus, getirim + uçtan uca yanıt/atıf ölçümü, tez tabloları)
+hazır. Ölçüm raporu: [`docs/benchmark_report.md`](docs/benchmark_report.md).
 
 ---
 
@@ -87,7 +88,11 @@ offline-ders-notu/
 │   │   └── assets/fonts/            # PDF export için DejaVuSans (setup indirir)
 │   ├── scripts/
 │   │   └── smoke_offline.py         # uçtan uca duman testi (PDF → RAG → export)
-│   └── tests/                       # 15 test dosyası, 93 test (~4 sn)
+│   ├── benchmarks/                  # Adım 4: korpus + getirim/E2E/rapor CLI'ları
+│   │   ├── dataset/                 # 3 sentetik PDF (15 sayfa) + 25 soruluk altın küme
+│   │   ├── results/                 # retrieval.json, e2e.json (mock koşusu)
+│   │   └── generate_report.py       # docs/benchmark_report.md + benchmark_tables.tex
+│   └── tests/                       # 16 test dosyası, 104 test (~6 sn)
 ├── frontend/                        # Flutter istemcisi (Adım 3 — hazır)
 │   ├── lib/
 │   │   ├── core/                    # config (API_BASE_URL + ayar), M3 tema, SSE, SM-2
@@ -100,6 +105,7 @@ offline-ders-notu/
 │   │   ├── features/                # shell, courses, documents, notes, chat, study
 │   │   └── main.dart
 │   └── test/                        # SSE ayrıştırma, offline kuyruk, API istemcisi
+├── docs/                            # tez çıktıları: benchmark raporu + LaTeX tablolar
 └── data/                            # git dışı: app.db, chroma/, bm25/, uploads/
 ```
 
@@ -313,7 +319,7 @@ flutter run -d macos                                        # M1 Air (masaüstü
 > `app_database.g.dart` depoda tutulur; `flutter pub get` sonrası kod üretimi
 > yalnızca şema değiştiğinde gerekir.
 
-## 8. Yol haritası: Adım 2–4 (Adım 2–3 tamamlandı)
+## 8. Yol haritası: Adım 2–4 (tamamlandı)
 
 **Adım 1 (tamamlandı).** PDF/OCR metin çıkarımı, sayfa bazlı parçalama, bge-m3 embedding,
 ChromaDB + BM25 hibrit getirimi, Map-Reduce not üretimi, dışa aktarma, `/health` uç noktası,
@@ -350,20 +356,38 @@ puanlar bağlantı gelince otomatik gönderilir. SSE istemcisi `event:`/`data:`
 `sse_client_test.dart` (ayrıştırma/iptal/hata), `offline_sync_test.dart`
 (bellek içi drift + kuyruk senkronu), `api_client_test.dart` (mock HTTP).
 
-**Adım 4 — Ölçüm ve tez metni.** Getirim doğruluğu (Recall@k, MRR), yanıt uygunluğu
-(atıf doğruluğu, uydurma oranı) ve kaynak tüketimi (RAM tepe noktası, ilk token gecikmesi,
-sayfa başına süre).
+**Adım 4 (tamamlandı).** `backend/benchmarks/` altında **tamamen çevrimdışı** ve
+deterministik ölçüm paketi:
+
+| Bileşen | Ne ölçer | Dosya |
+|---|---|---|
+| Korpus + altın küme | 3 sentetik Türkçe akademik PDF (15 sayfa), 25 soru (20 yanıtlanabilir + 5 bağlam dışı) | `dataset/corpus.py` |
+| Getirim | vektör / BM25 / hibrit RRF × 3 parçalama ayarı; Recall@1/3/5, MRR, nDCG@5, gecikme, indeks süresi, tepe RSS | `benchmark_retrieval.py` |
+| Uçtan uca | SSE akışı, atıf normalizasyonu; atıf doğruluğu/kesinliği/geri çağırması, anahtar kelime kapsamı, yanlış ret, uydurma oranı, ilk token/toplam gecikme | `benchmark_e2e.py` |
+| Rapor | Markdown + `booktabs` LaTeX tabloları (en iyi hücre kalın) | `generate_report.py` |
+
+`--mock` modu Ollama gerektirmez (deterministik hash embedding + kural tabanlı QA) ve
+tekrarlanabilir sonuç üretir; `--live` aynı hattı bge-m3 + `qwen2.5:3b` ile çalıştırır.
+Güncel mock sonuçları `docs/benchmark_report.md` içinde; başlıca bulgu, hibrit RRF'in
+vektör aramasına yakın kalırken BM25'i tüm parçalama ayarlarında Recall@3'te geçmesi
+(0.900'a karşı 0.850) ve 500/100 ayarının en iyi ortalama sıralamayı (MRR 0.900, nDCG@5
+0.913) vermesidir. Bu sayılar **hattın doğruluğunu** ve rapor üretimini doğrular; mutlak
+başarım iddiası için `--live` koşusu gerekir.
 
 ## 9. Test ve ölçüm planı
 
-**Otomatik testler (backend 93 + Flutter 24, toplam 117).**
+**Otomatik testler (backend 104 + Flutter 30, toplam 134).**
 
 ```bash
 cd backend
-.venv/bin/python -m pytest -q -k "not smoke"            # birim + API testleri (~4 sn)
-.venv/bin/ruff check app tests scripts                   # lint kapısı
+.venv/bin/python -m pytest -q -k "not smoke"            # birim + API testleri (~6 sn)
+.venv/bin/ruff check app tests scripts benchmarks        # lint kapısı
 .venv/bin/python scripts/smoke_offline.py                # PDF → Chroma → getirim → export
 APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + yerel LLM
+
+.venv/bin/python -m benchmarks.benchmark_retrieval --mock  # → benchmarks/results/retrieval.json
+.venv/bin/python -m benchmarks.benchmark_e2e --mock        # → benchmarks/results/e2e.json
+.venv/bin/python -m benchmarks.generate_report             # → docs/benchmark_report.md + .tex
 
 cd ../frontend
 flutter pub get
@@ -388,17 +412,28 @@ mock HTTP istemcisiyle tüm yeni `/api` yanıtlarının (ders, quiz, sohbet atı
 sağlık, hata zarfı, RFC 5987 dışa aktarma adı) ayrıştırılması; ayrıca çevrimdışı
 açılışta kabuğun ve "Çevrimdışı Mod" çubuğunun görünmesi (`app_shell_test.dart`).
 
-**Getirim benchmark'ı (Adım 4'te eklenecek `tests/benchmarks/`).** 30–40 soruluk, elle
-etiketlenmiş Türkçe altın küme (soru + beklenen dosya/sayfa). Metrikler: Recall@5,
-Recall@10, MRR, yanlış pozitif oranı. Karşılaştırma: yalnızca vektör / yalnızca BM25 /
-hibrit RRF. Beklenti: formül ve özel isim içeren sorularda hibrit yaklaşımın Recall@5'te
-belirgin kazanç sağlaması.
+**Getirim benchmark'ı (`backend/benchmarks/benchmark_retrieval.py`).** 25 soruluk, elle
+etiketlenmiş Türkçe altın küme (soru + beklenen dosya/sayfa) ve 3 sentetik ders PDF'i
+(15 sayfa). Metrikler: Recall@1/3/5, MRR, nDCG@5, ortalama gecikme, indeks süresi ve tepe
+RSS. Karşılaştırma: yalnızca vektör / yalnızca BM25 / hibrit RRF; 300/60, 500/100 ve
+900/180 parçalama ayarları. `--live` gerçek bge-m3 embedding'lerini, `--mock` ise
+deterministik hash embedding'i kullanır; böylece metrik hattı Ollama olmadan da doğrulanır.
+Sonuçlar `benchmarks/results/retrieval.json`.
 
-**Yanıt değerlendirmesi.** 20 soruda atıf doğruluğu (verilen sayfa gerçekten ilgili mi) ve
-bağlam dışı sorularda sabit "bulunamadı" cümlesinin yakalanma oranı (uydurma ölçümü).
+**Yanıt değerlendirmesi (`benchmark_e2e.py`).** 20 yanıtlanabilir soruda atıf doğruluğu,
+atıf kesinliği/geri çağırması ve anahtar kelime kapsamı; 5 bağlam dışı soruda reddetme
+doğruluğu, yanlış ret ve uydurma oranı; ayrıca ilk token ve toplam yanıt gecikmesi
+(ortalama/medyan). Mock QA kural tabanlıdır; `--live` gerçek `qwen2.5:3b` yanıtlarını aynı
+metriklerle ölçer ve sonucu `benchmarks/results/e2e.json` dosyasına yazar.
 
-**Kaynak ölçümü.** Her aşamada RSS okunur (`psutil`), embedding/LLM adımlarında `tracemalloc`
-tepe noktası raporlanır; 8 GB cihazda takas kullanımı izlenir.
+**Raporlama (`generate_report.py`).** İki JSON'u okur, en iyi hücreyi kalınlaştırır ve
+`docs/benchmark_report.md` ile `docs/benchmark_tables.tex` (booktabs) üretir. Rapor,
+mock/live modunu ve örneklem büyüklüğünü açıkça etiketler; e2e dosyası yoksa ilgili bölümü
+"sonuç bulunamadı" olarak işaretler.
+
+**Kaynak ölçümü.** Getirim ve e2e CLI'ları `resource.getrusage` ile tepe RSS okur; indeksleme
+ve yanıt gecikmeleri `time.perf_counter` ile ölçülür. 8 GB cihazda `--live` koşarken takas
+kullanımı `vm_stat`/`memory_pressure` ile ayrıca izlenmelidir.
 
 ## 10. Sorun giderme
 

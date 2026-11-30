@@ -1,0 +1,1203 @@
+{
+  "benchmark": "e2e",
+  "version": 1,
+  "generated_at": "2026-11-30T17:25:14+00:00",
+  "mode": "mock",
+  "embedder": "mock-hash-256d",
+  "qa_model": "mock-extractive-qa",
+  "method": "hybrid_rrf",
+  "top_k": 5,
+  "chunk_size": 900,
+  "chunk_overlap": 180,
+  "chunk_count": 15,
+  "index_seconds": 0.0122,
+  "documents": [
+    {
+      "file_name": "Kalkulus.pdf",
+      "page_count": 6
+    },
+    {
+      "file_name": "LineerCebir.pdf",
+      "page_count": 5
+    },
+    {
+      "file_name": "Olasilik.pdf",
+      "page_count": 4
+    }
+  ],
+  "page_count": 15,
+  "questions": {
+    "answerable": 20,
+    "unanswerable": 5
+  },
+  "peak_ram_mb": 104.3,
+  "summary": {
+    "answerable": 20,
+    "unanswerable": 5,
+    "citation_precision": 0.8,
+    "citation_recall": 0.8,
+    "citation_accuracy": 0.8,
+    "keyword_coverage": 0.8333333333333334,
+    "false_refusal_rate": 0.0,
+    "refusal_accuracy": 1.0,
+    "hallucination_rate": 0.0,
+    "fabricated_citation_rate": 0.0,
+    "avg_retrieval_ms": 0.921308160004628,
+    "avg_first_token_ms": 2.1816857599969808,
+    "median_first_token_ms": 2.176652999992257,
+    "avg_total_ms": 92.47336435998477,
+    "median_total_ms": 101.59685799999352
+  },
+  "runs": [
+    {
+      "id": "q01",
+      "question": "Bir fonksiyonun bir noktada limitinin var olması için ne gerekir?",
+      "answerable": true,
+      "answer": "Kalkülüs I — Limit, Türev ve İntegral\n\n1. Limit ve Süreklilik\n\nBir f fonksiyonunun x=a noktasındaki limiti L ise, x a değerine yaklaşırken f(x) değerleri L\nsayısına yaklaşır. Limitin var olması için soldan limit ile sağdan limitin eşit olması gerekir.\n\nf fonksiyonu x=a noktasında tanımlıysa, limiti varsa ve bu limit değeri f(a) değerine\neşitse f fonksiyonu a noktasında süreklidir. Polinom fonksiyonları her gerçek sayıda\nsüreklidir.\n\nSıkıştırma teoremi: g(x) ≤ f(x) ≤ h(x) ve g ile h fonksiyonlarının aynı L limiti varsa, f\nfonksiyonunun da limiti L olur.\n\nKalkülüs I — Limit, Türev ve İntegral Sayfa 1 [Kalkulus.pdf, s. 1]",
+      "refused": false,
+      "citations": [
+        [
+          "Kalkulus.pdf",
+          1
+        ]
+      ],
+      "gold": [
+        [
+          "Kalkulus.pdf",
+          1
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 1.0627940000631497,
+      "first_token_ms": 2.1823329999506313,
+      "total_ms": 184.2410240000163,
+      "top_pages": [
+        [
+          "Kalkulus.pdf",
+          1
+        ],
+        [
+          "LineerCebir.pdf",
+          4
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "Kalkulus.pdf",
+          5
+        ]
+      ]
+    },
+    {
+      "id": "q02",
+      "question": "Bir fonksiyonun x=a noktasında sürekli olması için hangi koşullar sağlanmalıdır?",
+      "answerable": true,
+      "answer": "2. Türev Tanımı\n\nf fonksiyonunun x=a noktasındaki türevi, f'(a) = lim_{h→0} [f(a+h) − f(a)] / h limiti\nolarak tanımlanır. Bu limit sonlu bir sayı ise f fonksiyonu a noktasında türevlenebilirdir.\n\nTürev, grafiğe çizilen teğet doğrusunun eğimini ve anlık değişim oranını verir.\nTürevlenebilirlik sürekliliği gerektirir; ancak her sürekli fonksiyon türevlenebilir değildir.\n\nÖrnek: f(x)=x^2 için f'(x)=2x ve f'(3)=6 olur.\n\nKalkülüs I — Limit, Türev ve İntegral Sayfa 2 [Kalkulus.pdf, s. 2]",
+      "refused": false,
+      "citations": [
+        [
+          "Kalkulus.pdf",
+          2
+        ]
+      ],
+      "gold": [
+        [
+          "Kalkulus.pdf",
+          1
+        ]
+      ],
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_correctly": false,
+      "keyword_coverage": 0.6666666666666666,
+      "retrieval_ms": 0.9001600000146937,
+      "first_token_ms": 2.1611039999243076,
+      "total_ms": 127.8605449999759,
+      "top_pages": [
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          1
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "LineerCebir.pdf",
+          4
+        ],
+        [
+          "Kalkulus.pdf",
+          4
+        ]
+      ]
+    },
+    {
+      "id": "q03",
+      "question": "Türevin limit tanımı nedir?",
+      "answerable": true,
+      "answer": "2. Türev Tanımı\n\nf fonksiyonunun x=a noktasındaki türevi, f'(a) = lim_{h→0} [f(a+h) − f(a)] / h limiti\nolarak tanımlanır. Bu limit sonlu bir sayı ise f fonksiyonu a noktasında türevlenebilirdir.\n\nTürev, grafiğe çizilen teğet doğrusunun eğimini ve anlık değişim oranını verir.\nTürevlenebilirlik sürekliliği gerektirir; ancak her sürekli fonksiyon türevlenebilir değildir.\n\nÖrnek: f(x)=x^2 için f'(x)=2x ve f'(3)=6 olur.\n\nKalkülüs I — Limit, Türev ve İntegral Sayfa 2 [Kalkulus.pdf, s. 2]",
+      "refused": false,
+      "citations": [
+        [
+          "Kalkulus.pdf",
+          2
+        ]
+      ],
+      "gold": [
+        [
+          "Kalkulus.pdf",
+          2
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.7494889999861698,
+      "first_token_ms": 2.1553940000558214,
+      "total_ms": 128.7408849999565,
+      "top_pages": [
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          1
+        ],
+        [
+          "Kalkulus.pdf",
+          3
+        ],
+        [
+          "Kalkulus.pdf",
+          4
+        ],
+        [
+          "Olasilik.pdf",
+          4
+        ]
+      ]
+    },
+    {
+      "id": "q04",
+      "question": "Zincir kuralı bileşke fonksiyonun türevinde nasıl uygulanır?",
+      "answerable": true,
+      "answer": "3. Türev Kuralları\n\nSabit kuralı (c)'=0, kuvvet kuralı (x^n)'=n·x^{n−1} biçimindedir.\n\nÇarpım kuralı: (u·v)' = u'v + uv'. Bölüm kuralı: (u/v)' = (u'v − uv')/v^2, burada v≠0\nolmalıdır.\n\nZincir kuralı: y=f(g(x)) ise dy/dx = f'(g(x))·g'(x) olur. Örneğin sin(3x) fonksiyonunun\ntürevi 3·cos(3x) biçimindedir.\n\nKalkülüs I — Limit, Türev ve İntegral Sayfa 3 [Kalkulus.pdf, s. 3]",
+      "refused": false,
+      "citations": [
+        [
+          "Kalkulus.pdf",
+          3
+        ]
+      ],
+      "gold": [
+        [
+          "Kalkulus.pdf",
+          3
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.9332720001111738,
+      "first_token_ms": 2.16342800001712,
+      "total_ms": 94.6588020000263,
+      "top_pages": [
+        [
+          "Kalkulus.pdf",
+          3
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "Olasilik.pdf",
+          1
+        ],
+        [
+          "LineerCebir.pdf",
+          4
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "q05",
+      "question": "İki fonksiyonun çarpımının türevi hangi kural ile bulunur?",
+      "answerable": true,
+      "answer": "6. İntegral Uygulamaları\n\nİki eğri arasındaki alan, ∫_a^b |f(x)−g(x)| dx belirli integrali ile hesaplanır. Burada üstteki\neğri ile alttaki eğri arasındaki dikey uzaklık toplanır.\n\nDönel cismin hacmi disk yöntemiyle V = π∫_a^b [f(x)]^2 dx olarak bulunur.\n\nBir fonksiyonun [a,b] aralığındaki ortalama değeri f_ort = (1/(b−a))∫_a^b f(x) dx\nformülüyle hesaplanır.\n\nKalkülüs I — Limit, Türev ve İntegral Sayfa 6 [Kalkulus.pdf, s. 6]",
+      "refused": false,
+      "citations": [
+        [
+          "Kalkulus.pdf",
+          6
+        ]
+      ],
+      "gold": [
+        [
+          "Kalkulus.pdf",
+          3
+        ]
+      ],
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_correctly": false,
+      "keyword_coverage": 0.0,
+      "retrieval_ms": 0.9112710000636071,
+      "first_token_ms": 2.167996000025596,
+      "total_ms": 111.04617299997699,
+      "top_pages": [
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "LineerCebir.pdf",
+          1
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "LineerCebir.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "q06",
+      "question": "Riemann integrali nasıl tanımlanır?",
+      "answerable": true,
+      "answer": "4. Belirli İntegral\n\nBir [a,b] aralığında f fonksiyonunun Riemann integrali, aralığın n eşit alt aralığa\nbölünmesiyle kurulan toplamların n→∞ limitidir: ∫_a^b f(x) dx.\n\nBelirli integral, eğri ile x ekseni arasında kalan işaretli alanı verir. Aralıkta sürekli olan her\nfonksiyon integrallenebilirdir.\n\nTemel özellikler: ∫_a^b f(x) dx = −∫_b^a f(x) dx ve ∫_a^a f(x) dx = 0.\n\nKalkülüs I — Limit, Türev ve İntegral Sayfa 4 [Kalkulus.pdf, s. 4]",
+      "refused": false,
+      "citations": [
+        [
+          "Kalkulus.pdf",
+          4
+        ]
+      ],
+      "gold": [
+        [
+          "Kalkulus.pdf",
+          4
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.7969079999838868,
+      "first_token_ms": 2.159770999924149,
+      "total_ms": 123.63627299998825,
+      "top_pages": [
+        [
+          "Kalkulus.pdf",
+          4
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "Olasilik.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "q07",
+      "question": "Kalkülüsün temel teoremi türev ile integral arasında nasıl bir ilişki kurar?",
+      "answerable": true,
+      "answer": "5. Kalkülüsün Temel Teoremi\n\nF(x)=∫_a^x f(t) dt tanımlanırsa F'(x)=f(x) olur. Bu sonuç, türev ile integral işlemlerinin\nbirbirinin tersi olduğunu gösterir.\n\nNewton-Leibniz formülü: ∫_a^b f(x) dx = F(b) − F(a); burada F, f fonksiyonunun bir ilkel\nfonksiyonudur.\n\nÖrnek: ∫_0^1 2x dx = [x^2]_0^1 = 1.\n\nKalkülüs I — Limit, Türev ve İntegral Sayfa 5 [Kalkulus.pdf, s. 5]",
+      "refused": false,
+      "citations": [
+        [
+          "Kalkulus.pdf",
+          5
+        ]
+      ],
+      "gold": [
+        [
+          "Kalkulus.pdf",
+          5
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.9127640000770043,
+      "first_token_ms": 2.1617749999904845,
+      "total_ms": 101.59685799999352,
+      "top_pages": [
+        [
+          "Kalkulus.pdf",
+          5
+        ],
+        [
+          "Kalkulus.pdf",
+          4
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          1
+        ],
+        [
+          "Kalkulus.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "q08",
+      "question": "İki eğri arasındaki alan belirli integralle nasıl hesaplanır?",
+      "answerable": true,
+      "answer": "6. İntegral Uygulamaları\n\nİki eğri arasındaki alan, ∫_a^b |f(x)−g(x)| dx belirli integrali ile hesaplanır. Burada üstteki\neğri ile alttaki eğri arasındaki dikey uzaklık toplanır.\n\nDönel cismin hacmi disk yöntemiyle V = π∫_a^b [f(x)]^2 dx olarak bulunur.\n\nBir fonksiyonun [a,b] aralığındaki ortalama değeri f_ort = (1/(b−a))∫_a^b f(x) dx\nformülüyle hesaplanır.\n\nKalkülüs I — Limit, Türev ve İntegral Sayfa 6 [Kalkulus.pdf, s. 6]",
+      "refused": false,
+      "citations": [
+        [
+          "Kalkulus.pdf",
+          6
+        ]
+      ],
+      "gold": [
+        [
+          "Kalkulus.pdf",
+          6
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.9216600000172548,
+      "first_token_ms": 2.156705999937003,
+      "total_ms": 110.95302900002935,
+      "top_pages": [
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "Kalkulus.pdf",
+          4
+        ],
+        [
+          "LineerCebir.pdf",
+          1
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "Olasilik.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "q09",
+      "question": "İki vektörün iç çarpımı nasıl hesaplanır?",
+      "answerable": true,
+      "answer": "Lineer Cebir — Vektörler, Matrisler ve Özdeğerler\n\n1. Vektörler ve İç Çarpım\n\nVektör, büyüklüğü ve yönü olan geometrik bir nesnedir. u=(u1,u2) ve v=(v1,v2) için iç\nçarpım u·v = u1v1 + u2v2 biçiminde hesaplanır.\n\nİç çarpım sıfıra eşitse iki vektör birbirine diktir. Ayrıca u·u = ||u||^2 ve ||u|| = sqrt(u·u)\neşitlikleri geçerlidir.\n\nİki vektör arasındaki açı cosθ = (u·v)/(||u||·||v||) formülüyle bulunur.\n\nLineer Cebir — Vektörler, Matrisler ve Özdeğerler Sayfa 1 [LineerCebir.pdf, s. 1]",
+      "refused": false,
+      "citations": [
+        [
+          "LineerCebir.pdf",
+          1
+        ]
+      ],
+      "gold": [
+        [
+          "LineerCebir.pdf",
+          1
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.9440320000067004,
+      "first_token_ms": 2.18033999999534,
+      "total_ms": 133.87867899996309,
+      "top_pages": [
+        [
+          "LineerCebir.pdf",
+          1
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "Olasilik.pdf",
+          1
+        ],
+        [
+          "LineerCebir.pdf",
+          5
+        ]
+      ]
+    },
+    {
+      "id": "q10",
+      "question": "Bir matrisin devriğinin özellikleri nelerdir?",
+      "answerable": true,
+      "answer": "2. Matrisler ve Devrik\n\nm×n matris, m satır ve n sütundan oluşan bir sayı tablosudur. A matrisinin devriği A^T\nolup satırlar sütun, sütunlar satır olur.\n\nDevrik işleminin özellikleri: (A^T)^T=A ve (AB)^T=B^T A^T. Bu sıralama değişimi\nmatris çarpımının tanımından kaynaklanır.\n\nKare matrisin köşegen dışındaki tüm elemanları sıfırsa bu matrise köşegen matris denir.\n\nLineer Cebir — Vektörler, Matrisler ve Özdeğerler Sayfa 2 [LineerCebir.pdf, s. 2]",
+      "refused": false,
+      "citations": [
+        [
+          "LineerCebir.pdf",
+          2
+        ]
+      ],
+      "gold": [
+        [
+          "LineerCebir.pdf",
+          2
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.7770400000026711,
+      "first_token_ms": 2.152657999999974,
+      "total_ms": 115.31259599996702,
+      "top_pages": [
+        [
+          "LineerCebir.pdf",
+          2
+        ],
+        [
+          "LineerCebir.pdf",
+          5
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "LineerCebir.pdf",
+          3
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "q11",
+      "question": "2×2 bir matrisin determinantı nasıl bulunur?",
+      "answerable": true,
+      "answer": "5. Özdeğer ve Özvektör\n\nA matrisi için A·x = λ·x denklemini sağlayan sıfırdan farklı x vektörüne özvektör, λ\nsayısına özdeğer denir.\n\nÖzdeğerler, det(A−λI)=0 karakteristik denkleminin kökleridir.\n\nSimetrik bir matrisin farklı özdeğerlere ait özvektörleri birbirine diktir.\n\nLineer Cebir — Vektörler, Matrisler ve Özdeğerler Sayfa 5 [LineerCebir.pdf, s. 5]",
+      "refused": false,
+      "citations": [
+        [
+          "LineerCebir.pdf",
+          5
+        ]
+      ],
+      "gold": [
+        [
+          "LineerCebir.pdf",
+          3
+        ]
+      ],
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_correctly": false,
+      "keyword_coverage": 0.0,
+      "retrieval_ms": 1.0581550000097195,
+      "first_token_ms": 2.199976000042625,
+      "total_ms": 84.04167700007292,
+      "top_pages": [
+        [
+          "LineerCebir.pdf",
+          5
+        ],
+        [
+          "LineerCebir.pdf",
+          2
+        ],
+        [
+          "LineerCebir.pdf",
+          1
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "LineerCebir.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "q12",
+      "question": "Bir kare matrisin tersinin var olması için hangi koşul gerekir?",
+      "answerable": true,
+      "answer": "2. Matrisler ve Devrik\n\nm×n matris, m satır ve n sütundan oluşan bir sayı tablosudur. A matrisinin devriği A^T\nolup satırlar sütun, sütunlar satır olur.\n\nDevrik işleminin özellikleri: (A^T)^T=A ve (AB)^T=B^T A^T. Bu sıralama değişimi\nmatris çarpımının tanımından kaynaklanır.\n\nKare matrisin köşegen dışındaki tüm elemanları sıfırsa bu matrise köşegen matris denir.\n\nLineer Cebir — Vektörler, Matrisler ve Özdeğerler Sayfa 2 [LineerCebir.pdf, s. 2]",
+      "refused": false,
+      "citations": [
+        [
+          "LineerCebir.pdf",
+          2
+        ]
+      ],
+      "gold": [
+        [
+          "LineerCebir.pdf",
+          3
+        ]
+      ],
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_correctly": false,
+      "keyword_coverage": 0.0,
+      "retrieval_ms": 0.8903220000320289,
+      "first_token_ms": 2.199435000079575,
+      "total_ms": 115.22256900002503,
+      "top_pages": [
+        [
+          "LineerCebir.pdf",
+          2
+        ],
+        [
+          "LineerCebir.pdf",
+          4
+        ],
+        [
+          "Kalkulus.pdf",
+          1
+        ],
+        [
+          "LineerCebir.pdf",
+          5
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "q13",
+      "question": "Gauss yok etme yöntemi lineer sistemi nasıl çözer?",
+      "answerable": true,
+      "answer": "4. Lineer Denklem Sistemleri\n\nGauss yok etme yöntemi, satır işlemleriyle katsayı matrisini üst üçgen forma getirir;\nardından geri yerine koyma adımı uygulanır.\n\nSistem tutarlıysa en az bir çözüm vardır. Serbest değişken bulunuyorsa sonsuz sayıda\nçözüm elde edilir.\n\nA·x = b sisteminin tek çözümünün olması için det(A)≠0 olması gerekir.\n\nLineer Cebir — Vektörler, Matrisler ve Özdeğerler Sayfa 4 [LineerCebir.pdf, s. 4]",
+      "refused": false,
+      "citations": [
+        [
+          "LineerCebir.pdf",
+          4
+        ]
+      ],
+      "gold": [
+        [
+          "LineerCebir.pdf",
+          4
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.9629969999878085,
+      "first_token_ms": 2.2117190000017217,
+      "total_ms": 108.92675699994925,
+      "top_pages": [
+        [
+          "LineerCebir.pdf",
+          4
+        ],
+        [
+          "LineerCebir.pdf",
+          1
+        ],
+        [
+          "LineerCebir.pdf",
+          5
+        ],
+        [
+          "LineerCebir.pdf",
+          2
+        ],
+        [
+          "LineerCebir.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "q14",
+      "question": "Özdeğer ve özvektörü tanımlayan denklem nedir?",
+      "answerable": true,
+      "answer": "5. Özdeğer ve Özvektör\n\nA matrisi için A·x = λ·x denklemini sağlayan sıfırdan farklı x vektörüne özvektör, λ\nsayısına özdeğer denir.\n\nÖzdeğerler, det(A−λI)=0 karakteristik denkleminin kökleridir.\n\nSimetrik bir matrisin farklı özdeğerlere ait özvektörleri birbirine diktir.\n\nLineer Cebir — Vektörler, Matrisler ve Özdeğerler Sayfa 5 [LineerCebir.pdf, s. 5]",
+      "refused": false,
+      "citations": [
+        [
+          "LineerCebir.pdf",
+          5
+        ]
+      ],
+      "gold": [
+        [
+          "LineerCebir.pdf",
+          5
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.8412209999733022,
+      "first_token_ms": 2.1484600000576393,
+      "total_ms": 83.74548500000856,
+      "top_pages": [
+        [
+          "LineerCebir.pdf",
+          5
+        ],
+        [
+          "LineerCebir.pdf",
+          4
+        ],
+        [
+          "LineerCebir.pdf",
+          1
+        ],
+        [
+          "LineerCebir.pdf",
+          3
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "q15",
+      "question": "Olasılık aksiyomları nelerdir?",
+      "answerable": true,
+      "answer": "Olasılık ve İstatistik — Olasılık, Bayes ve Normal\nDağılım\n\n1. Olasılık Aksiyomları\n\nÖrnek uzay S ve olasılık ölçüsü P için 0≤P(A)≤1, P(S)=1 ve ayrık olaylar için\nP(A∪B)=P(A)+P(B) aksiyomları geçerlidir.\n\nTümleyen kuralı P(A')=1−P(A) biçimindedir; boş olayın olasılığı sıfırdır.\n\nEş olasılıklı sonuçlarda bir A olayının olasılığı P(A)=|A|/|S| oranıyla hesaplanır.\n\nOlasılık ve İstatistik — Olasılık, Bayes ve Normal Dağılım Sayfa 1 [Olasilik.pdf, s. 1]",
+      "refused": false,
+      "citations": [
+        [
+          "Olasilik.pdf",
+          1
+        ]
+      ],
+      "gold": [
+        [
+          "Olasilik.pdf",
+          1
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.7551290000264999,
+      "first_token_ms": 2.1610129999771743,
+      "total_ms": 109.27431599998272,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          1
+        ],
+        [
+          "Olasilik.pdf",
+          2
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "Olasilik.pdf",
+          4
+        ],
+        [
+          "LineerCebir.pdf",
+          5
+        ]
+      ]
+    },
+    {
+      "id": "q16",
+      "question": "Koşullu olasılık formülü nedir?",
+      "answerable": true,
+      "answer": "2. Koşullu Olasılık ve Bayes\n\nP(A)>0 olmak koşuluyla koşullu olasılık P(B|A)=P(A∩B)/P(A) formülüyle tanımlanır.\n\nA ve B bağımsız olaylarsa P(A∩B)=P(A)·P(B) eşitliği sağlanır.\n\nBayes teoremi: P(A|B)=P(B|A)·P(A)/P(B). Bu teorem, önsel olasılığı yeni kanıtla\ngüncellemeyi sağlar.\n\nOlasılık ve İstatistik — Olasılık, Bayes ve Normal Dağılım Sayfa 2 [Olasilik.pdf, s. 2]",
+      "refused": false,
+      "citations": [
+        [
+          "Olasilik.pdf",
+          2
+        ]
+      ],
+      "gold": [
+        [
+          "Olasilik.pdf",
+          2
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.8707349999212965,
+      "first_token_ms": 2.150214000039341,
+      "total_ms": 81.9685420000269,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          2
+        ],
+        [
+          "Olasilik.pdf",
+          1
+        ],
+        [
+          "Olasilik.pdf",
+          4
+        ],
+        [
+          "Kalkulus.pdf",
+          5
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "q17",
+      "question": "Bayes teoremi nasıl ifade edilir?",
+      "answerable": true,
+      "answer": "2. Koşullu Olasılık ve Bayes\n\nP(A)>0 olmak koşuluyla koşullu olasılık P(B|A)=P(A∩B)/P(A) formülüyle tanımlanır.\n\nA ve B bağımsız olaylarsa P(A∩B)=P(A)·P(B) eşitliği sağlanır.\n\nBayes teoremi: P(A|B)=P(B|A)·P(A)/P(B). Bu teorem, önsel olasılığı yeni kanıtla\ngüncellemeyi sağlar.\n\nOlasılık ve İstatistik — Olasılık, Bayes ve Normal Dağılım Sayfa 2 [Olasilik.pdf, s. 2]",
+      "refused": false,
+      "citations": [
+        [
+          "Olasilik.pdf",
+          2
+        ]
+      ],
+      "gold": [
+        [
+          "Olasilik.pdf",
+          2
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.9727960000418534,
+      "first_token_ms": 2.1930529999281134,
+      "total_ms": 82.13888299997052,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          2
+        ],
+        [
+          "Olasilik.pdf",
+          4
+        ],
+        [
+          "Olasilik.pdf",
+          1
+        ],
+        [
+          "LineerCebir.pdf",
+          4
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "q18",
+      "question": "Beklenen değer kesikli ve sürekli durumda nasıl hesaplanır?",
+      "answerable": true,
+      "answer": "3. Rassal Değişkenler\n\nKesikli X rassal değişkeni için beklenen değer E(X)=Σ x·P(X=x); sürekli durumda E(X)=∫\nx·f(x) dx olarak hesaplanır.\n\nVaryans Var(X)=E[(X−E(X))^2]=E(X^2)−[E(X)]^2 eşitliğiyle tanımlanır. Standart sapma\nvaryansın kareköküdür.\n\nDönüşüm özellikleri: E(aX+b)=a·E(X)+b ve Var(aX+b)=a^2·Var(X).\n\nOlasılık ve İstatistik — Olasılık, Bayes ve Normal Dağılım Sayfa 3 [Olasilik.pdf, s. 3]",
+      "refused": false,
+      "citations": [
+        [
+          "Olasilik.pdf",
+          3
+        ]
+      ],
+      "gold": [
+        [
+          "Olasilik.pdf",
+          3
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.8674089999658463,
+      "first_token_ms": 2.1811639999214094,
+      "total_ms": 80.79224299990528,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "Olasilik.pdf",
+          1
+        ],
+        [
+          "Kalkulus.pdf",
+          4
+        ]
+      ]
+    },
+    {
+      "id": "q19",
+      "question": "Varyansın beklenen değer cinsinden formülü nedir?",
+      "answerable": true,
+      "answer": "3. Rassal Değişkenler\n\nKesikli X rassal değişkeni için beklenen değer E(X)=Σ x·P(X=x); sürekli durumda E(X)=∫\nx·f(x) dx olarak hesaplanır.\n\nVaryans Var(X)=E[(X−E(X))^2]=E(X^2)−[E(X)]^2 eşitliğiyle tanımlanır. Standart sapma\nvaryansın kareköküdür.\n\nDönüşüm özellikleri: E(aX+b)=a·E(X)+b ve Var(aX+b)=a^2·Var(X).\n\nOlasılık ve İstatistik — Olasılık, Bayes ve Normal Dağılım Sayfa 3 [Olasilik.pdf, s. 3]",
+      "refused": false,
+      "citations": [
+        [
+          "Olasilik.pdf",
+          3
+        ]
+      ],
+      "gold": [
+        [
+          "Olasilik.pdf",
+          3
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.9179429999903732,
+      "first_token_ms": 2.1649310000384503,
+      "total_ms": 79.70790900003522,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "Kalkulus.pdf",
+          5
+        ],
+        [
+          "LineerCebir.pdf",
+          2
+        ],
+        [
+          "LineerCebir.pdf",
+          4
+        ],
+        [
+          "Kalkulus.pdf",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "q20",
+      "question": "Normal dağılımda ampirik kural hangi aralıkları verir?",
+      "answerable": true,
+      "answer": "4. Normal Dağılım ve Merkezi Limit Teoremi\n\nNormal dağılım, ortalama μ ve standart sapma σ ile gösterilir: X~N(μ,σ^2). Olasılık\nhesabı için z=(x−μ)/σ standartlaştırması kullanılır.\n\nAmpirik kural: μ±σ aralığı yaklaşık %68, μ±2σ aralığı %95, μ±3σ aralığı %99.7 olasılık\niçerir.\n\nMerkezi limit teoremi, yeterince büyük örneklemde örneklem ortalamasının dağılımının\nnormale yaklaştığını söyler.\n\nOlasılık ve İstatistik — Olasılık, Bayes ve Normal Dağılım Sayfa 4 [Olasilik.pdf, s. 4]",
+      "refused": false,
+      "citations": [
+        [
+          "Olasilik.pdf",
+          4
+        ]
+      ],
+      "gold": [
+        [
+          "Olasilik.pdf",
+          4
+        ]
+      ],
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_correctly": true,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.8098810000092271,
+      "first_token_ms": 2.176652999992257,
+      "total_ms": 115.20825200000218,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          4
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          4
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "Olasilik.pdf",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "u01",
+      "question": "Kuantum kromodinamiğinde gluonların renk yükü nasıl taşınır?",
+      "answerable": false,
+      "answer": "Bu bilgi yüklediğin materyallerde bulunamadı. Bağlamdaki sayfalarda bu soruyla ilgili bir ifade yok.",
+      "refused": true,
+      "citations": [],
+      "gold": [],
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_correctly": false,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.8912539999528235,
+      "first_token_ms": 2.2067890000698753,
+      "total_ms": 27.365462000034313,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          5
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "Kalkulus.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "u02",
+      "question": "Python pandas kütüphanesinde DataFrame pivot tablosu nasıl oluşturulur?",
+      "answerable": false,
+      "answer": "Bu bilgi yüklediğin materyallerde bulunamadı. Bağlamdaki sayfalarda bu soruyla ilgili bir ifade yok.",
+      "refused": true,
+      "citations": [],
+      "gold": [],
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_correctly": false,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.901402999943457,
+      "first_token_ms": 2.204093999921497,
+      "total_ms": 27.48024299989993,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          5
+        ],
+        [
+          "Olasilik.pdf",
+          4
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "u03",
+      "question": "Osmanlı Devleti hangi tarihte kurulmuştur?",
+      "answerable": false,
+      "answer": "Bu bilgi yüklediğin materyallerde bulunamadı. Bağlamdaki sayfalarda bu soruyla ilgili bir ifade yok.",
+      "refused": true,
+      "citations": [],
+      "gold": [],
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_correctly": false,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 1.3555599999790502,
+      "first_token_ms": 2.2544350000544,
+      "total_ms": 29.37732199995935,
+      "top_pages": [
+        [
+          "LineerCebir.pdf",
+          3
+        ],
+        [
+          "LineerCebir.pdf",
+          2
+        ],
+        [
+          "LineerCebir.pdf",
+          5
+        ],
+        [
+          "Kalkulus.pdf",
+          2
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ]
+      ]
+    },
+    {
+      "id": "u04",
+      "question": "Fotosentez sırasında klorofil hangi dalga boyundaki ışığı soğurur?",
+      "answerable": false,
+      "answer": "Bu bilgi yüklediğin materyallerde bulunamadı. Bağlamdaki sayfalarda bu soruyla ilgili bir ifade yok.",
+      "refused": true,
+      "citations": [],
+      "gold": [],
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_correctly": false,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 1.17921399998977,
+      "first_token_ms": 2.203483000016604,
+      "total_ms": 27.330854999945586,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          2
+        ],
+        [
+          "Olasilik.pdf",
+          1
+        ],
+        [
+          "Kalkulus.pdf",
+          6
+        ],
+        [
+          "Olasilik.pdf",
+          4
+        ],
+        [
+          "Olasilik.pdf",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "u05",
+      "question": "Bu materyalde 2024 final sınavının çözümleri yer alıyor mu?",
+      "answerable": false,
+      "answer": "Bu bilgi yüklediğin materyallerde bulunamadı. Bağlamdaki sayfalarda bu soruyla ilgili bir ifade yok.",
+      "refused": true,
+      "citations": [],
+      "gold": [],
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_correctly": false,
+      "keyword_coverage": 1.0,
+      "retrieval_ms": 0.8492949999663324,
+      "first_token_ms": 2.2452199999634104,
+      "total_ms": 27.32872999990832,
+      "top_pages": [
+        [
+          "Olasilik.pdf",
+          3
+        ],
+        [
+          "Olasilik.pdf",
+          4
+        ],
+        [
+          "LineerCebir.pdf",
+          4
+        ],
+        [
+          "LineerCebir.pdf",
+          2
+        ],
+        [
+          "Olasilik.pdf",
+          2
+        ]
+      ]
+    }
+  ]
+}
