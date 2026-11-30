@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..core.config import Settings
-from .bm25 import Bm25Store
+from .bm25 import Bm25Hit, Bm25Store
 from .embeddings import OllamaEmbedder
-from .vector_store import VectorStore
+from .vector_store import VectorHit, VectorStore
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +91,38 @@ class HybridRetriever:
         """Yalnızca verilen dersin BM25 bellek/disk önbelleğini temizler."""
         await self._bm25_store.invalidate(course_id)
 
+    async def _vector_search(
+        self, question: str, *, where: dict[str, Any], limit: int
+    ) -> list[VectorHit]:
+        """Yoğun (vektör) arama; gömme üretimi ve Chroma sorgusu tek adımda."""
+        embedding = await self._embedder.embed_query(question)
+        return await self._vector_store.search(embedding, where=where, limit=limit)
+
+    async def _lexical_search(
+        self,
+        question: str,
+        *,
+        course_id: str,
+        limit: int,
+        allowed_doc_ids: set[str] | None,
+    ) -> list[Bm25Hit]:
+        """BM25 araması; belge filtresi indeks skorlamasında uygulanır.
+
+        BM25 isteğe bağlı bir güçlendirmedir: hata durumunda yalnızca vektör
+        sonuçları kullanılır, sorgu başarısız olmaz.
+        """
+        try:
+            index = await self._bm25_store.get(course_id)
+            # Skorlama CPU yoğundur; olay döngüsünü bloklamamak için thread'e taşınır.
+            return await asyncio.to_thread(
+                index.search, question, limit, allowed_doc_ids=allowed_doc_ids
+            )
+        except Exception as exc:  # pragma: no cover - BM25 opsiyonel güçlendirme
+            logger.warning(
+                "BM25 araması başarısız, yalnızca vektör sonuçları kullanılacak: %s", exc
+            )
+            return []
+
     async def retrieve(
         self,
         query: str,
@@ -116,9 +148,16 @@ class HybridRetriever:
         if doc_filter:
             where["doc_id"] = {"$in": sorted(doc_filter)}
 
-        embedding = await self._embedder.embed_query(question)
-        vector_hits = await self._vector_store.search(
-            embedding, where=where, limit=vector_limit
+        # Vektör ve BM25 aramaları bağımsızdır: paralel çalıştırılır. Böylece
+        # yanıt süresi iki aramanın toplamı değil, yavaş olanın süresi olur.
+        vector_hits, bm25_hits = await asyncio.gather(
+            self._vector_search(question, where=where, limit=vector_limit),
+            self._lexical_search(
+                question,
+                course_id=course_id,
+                limit=lexical_limit,
+                allowed_doc_ids=doc_filter,
+            ),
         )
 
         entries: dict[str, RetrievedChunk] = {}
@@ -129,18 +168,6 @@ class HybridRetriever:
                 metadata=dict(hit.metadata or {}),
                 vector_score=hit.score,
                 vector_rank=hit.rank,
-            )
-
-        bm25_hits = []
-        try:
-            index = await self._bm25_store.get(course_id)
-            # Belge filtresi varsa daha fazla aday çekip sonra eleriz.
-            bm25_limit = lexical_limit * (4 if doc_filter else 1)
-            # BM25 skorlaması CPU yoğundur; olay döngüsünü bloklamamak için thread'e taşınır.
-            bm25_hits = await asyncio.to_thread(index.search, question, bm25_limit)
-        except Exception as exc:  # pragma: no cover - BM25 opsiyonel güçlendirme
-            logger.warning(
-                "BM25 araması başarısız, yalnızca vektör sonuçları kullanılacak: %s", exc
             )
 
         missing = [hit.chunk_id for hit in bm25_hits if hit.chunk_id not in entries]
@@ -156,6 +183,8 @@ class HybridRetriever:
             entry = entries.get(hit.chunk_id)
             if entry is None:
                 continue
+            # Kuşak: filtre indeks tarafında uygulanır; yine de bayat metadata
+            # olasılığına karşı burada da doğrulanır.
             if doc_filter and entry.doc_id not in doc_filter:
                 continue
             entry.bm25_score = hit.score

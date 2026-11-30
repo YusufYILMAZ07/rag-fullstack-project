@@ -57,6 +57,19 @@ def _clean_metadata(metadata: dict[str, Any]) -> dict[str, str | int | float | b
     return clean
 
 
+def _normalize_where(where: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Chroma ``where`` sözlüğünü sürümden bağımsız biçime getirir.
+
+    Birden fazla anahtar içeren sözlük Chroma sürümleri arasında farklı
+    yorumlanıyor (bazı sürümlerde sessizce yalnızca ilk koşul uygulanır). Bu
+    yüzden iki ve daha fazla koşul açıkça ``$and`` ile birleştirilir; aksi halde
+    ``course_id`` filtresi düşüp başka dersin parçaları sonuca sızabilir.
+    """
+    if not where or len(where) < 2:
+        return where
+    return {"$and": [{key: value} for key, value in where.items()]}
+
+
 class VectorStore:
     """Kalıcı ChromaDB koleksiyonu üzerinde async, kilitli erişim."""
 
@@ -135,7 +148,7 @@ class VectorStore:
             "include": ["documents", "metadatas", "distances"],
         }
         if where:
-            kwargs["where"] = where
+            kwargs["where"] = _normalize_where(where)
         return collection.query(**kwargs)
 
     def _sync_get(
@@ -151,7 +164,7 @@ class VectorStore:
         if ids is not None:
             kwargs["ids"] = list(ids)
         if where:
-            kwargs["where"] = where
+            kwargs["where"] = _normalize_where(where)
         if limit is not None:
             kwargs["limit"] = limit
         if offset is not None:
@@ -160,7 +173,7 @@ class VectorStore:
 
     def _sync_delete_where(self, where: dict[str, Any]) -> int:
         collection = self._sync_collection()
-        data = collection.get(where=where, include=[])
+        data = collection.get(where=_normalize_where(where), include=[])
         ids = [str(item) for item in (data.get("ids") or [])]
         for start in range(0, len(ids), _PAGE_SIZE):
             collection.delete(ids=ids[start : start + _PAGE_SIZE])
@@ -242,7 +255,9 @@ class VectorStore:
             collection = await asyncio.to_thread(self._sync_collection)
             if where is None:
                 return int(await asyncio.to_thread(collection.count))
-            raw = await asyncio.to_thread(lambda: collection.get(where=where, include=[]))
+            raw = await asyncio.to_thread(
+                lambda: collection.get(where=_normalize_where(where), include=[])
+            )
         return len(raw.get("ids") or [])
 
     async def health(self) -> tuple[bool, str]:

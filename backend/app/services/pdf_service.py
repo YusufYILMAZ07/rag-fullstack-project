@@ -78,16 +78,25 @@ def _raw_text(page: Any) -> str:
 
 
 def _table_plain(table: Any) -> str:
-    """``to_markdown`` desteklenmiyorsa hücreleri elle Markdown'a çevirir."""
+    """``to_markdown`` desteklenmiyorsa hücreleri elle geçerli Markdown'a çevirir."""
     try:
         rows = table.extract()
     except Exception:  # pragma: no cover
         return ""
-    lines = []
-    for row in rows or []:
-        cells = [" ".join(str(cell or "").split()) for cell in row]
-        if any(cells):
-            lines.append("| " + " | ".join(cells) + " |")
+    normalized = [
+        [" ".join(str(cell or "").split()) for cell in row] for row in rows or []
+    ]
+    normalized = [row for row in normalized if any(row)]
+    if not normalized:
+        return ""
+    width = max(len(row) for row in normalized)
+    lines: list[str] = []
+    for position, row in enumerate(normalized):
+        cells = row + [""] * (width - len(row))
+        lines.append("| " + " | ".join(cells) + " |")
+        if position == 0:
+            # Markdown tabloları başlık ayırıcı satırı olmadan geçerli değildir.
+            lines.append("| " + " | ".join(["---"] * width) + " |")
     return "\n".join(lines)
 
 
@@ -110,19 +119,69 @@ def _table_markdowns(page: Any) -> list[str]:
     return markdowns
 
 
+def _row_cells(line: str) -> list[str]:
+    return [" ".join(cell.split()) for cell in line.strip().strip("|").split("|")]
+
+
+def _is_separator_cell(cell: str) -> bool:
+    stripped = cell.strip()
+    return bool(stripped) and set(stripped) <= {"-", ":", " "}
+
+
+def _table_signature(markdown: str) -> list[str]:
+    """Tablonun ayırt edici hücrelerini (ilk dolu satır) döndürür."""
+    for line in markdown.splitlines():
+        if not line.strip():
+            continue
+        cells = [
+            cell for cell in _row_cells(line) if cell and not _is_separator_cell(cell)
+        ]
+        if cells:
+            return cells[:3]
+    return []
+
+
 def _merge_tables(text: str, tables: list[str]) -> str:
-    """Tabloları, metinde zaten geçmiyorsa sayfa metnine ekler."""
+    """Tabloları, metinde zaten geçmiyorsa sayfa metnine ekler.
+
+    Tek bir hücreye bakmak yanıltıcıdır: "Değer" gibi ortak bir başlık neredeyse
+    her sayfada geçer ve tablonun yanlışlıkla atlanmasına yol açar. Bu yüzden
+    tablonun ilk dolu satırındaki **birden fazla hücre** karşılaştırılır.
+    """
     haystack = " ".join(text.split()).casefold()
     extra: list[str] = []
     for markdown in tables:
-        first_line = next((line for line in markdown.splitlines() if line.strip()), "")
-        probe = " ".join(first_line.strip("| ").split("|")[0].split()).casefold()
-        if probe and probe in haystack:
-            continue
+        signature = [cell.casefold() for cell in _table_signature(markdown)]
+        if signature:
+            matches = sum(1 for cell in signature if cell in haystack)
+            already_present = matches == len(signature) or (
+                len(signature) >= 2 and matches >= 2
+            )
+            if already_present:
+                continue
         extra.append(markdown)
     if not extra:
         return text
     return text.rstrip() + "\n\n" + "\n\n".join(extra) + "\n"
+
+
+#: Bu uzunluktan kısa OCR çıktısı güvenilmez sayılır ve bozuk sayfayı değiştirmez.
+_MIN_OCR_CHARS = 10
+
+
+def _prefer_ocr(text: str, ocr_text: str) -> bool:
+    """OCR metninin PyMuPDF metninin yerine geçip geçmeyeceğine karar verir.
+
+    Sayfa anlamsız karakterlerden oluşuyorsa (``looks_garbled``) OCR çıktısı
+    yeterince uzunsa **uzunluk karşılaştırması yapılmadan** kullanılır; aksi
+    hâlde yalnızca OCR daha fazla metin verdiyse tercih edilir.
+    """
+    cleaned = ocr_text.strip()
+    if len(cleaned) < _MIN_OCR_CHARS:
+        return False
+    if text_service.looks_garbled(text):
+        return True
+    return len(cleaned) > len(text.strip())
 
 
 def _ocr_page(page: Any, settings: Settings) -> str:
@@ -132,7 +191,9 @@ def _ocr_page(page: Any, settings: Settings) -> str:
     engine = ocr_service.get_engine()
     try:
         pixmap = page.get_pixmap(dpi=settings.ocr_dpi, alpha=False)
-        return engine.recognize(pixmap.tobytes("png"))
+        return engine.recognize(
+            pixmap.tobytes("png"), min_confidence=settings.ocr_min_confidence
+        )
     except Exception:  # pragma: no cover - OCR/grafik hatası
         logger.warning(
             "Sayfa %s OCR sırasında hata verdi", getattr(page, "number", "?"), exc_info=True
@@ -187,7 +248,7 @@ def extract_pdf(path: Path, settings: Settings) -> PdfExtraction:
             if needs_ocr and ocr_attempts < ocr_limit:
                 ocr_attempts += 1
                 ocr_text = text_service.normalize_page_text(_ocr_page(page, settings))
-                if len(ocr_text.strip()) > len(text.strip()):
+                if _prefer_ocr(text, ocr_text):
                     text = ocr_text
                     ocr_used = True
                     ocr_pages += 1

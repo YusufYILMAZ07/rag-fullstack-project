@@ -31,13 +31,84 @@ _NO_CONTENT_ANSWER = (
     "önce bir PDF yükleyip indekslemenin tamamlanması gerekiyor."
 )
 
-#: Modelin ``[1]``, ``[1, 3]`` veya ``[1, s. 3]`` biçimindeki kaynak işaretleri.
+#: Modelin ``[1]``, ``[Kaynak 1]``, ``[1-3]``, ``[1, 3]`` veya ``[1, s. 3]`` işaretleri.
+_CITATION_NUMBER = r"\d{1,2}(?:\s*[-–]\s*\d{1,2})?"
 _CITATION_MARKER_RE = re.compile(
-    r"\[\s*(\d{1,2}(?:\s*[,;]\s*\d{1,2})*)\s*(?:,\s*s\.?\s*\d{1,4})?\s*\]"
+    rf"\[\s*(?:Kaynak\s*)?({_CITATION_NUMBER}(?:\s*[,;]\s*{_CITATION_NUMBER})*)"
+    r"\s*(?:,\s*s\.?\s*\d{1,4})?\s*\]",
+    re.IGNORECASE,
 )
+_RANGE_RE = re.compile(r"^(\d{1,2})\s*[-–]\s*(\d{1,2})$")
+#: ``[1-50]`` gibi geniş aralıklar atıf değil; matris/indis olarak bırakılır.
+_MAX_RANGE_SPAN = 10
 
-#: Akışta yarım kalan ``[1`` gibi işaretleri tutmak için üst sınır (karakter).
-_STREAM_TAIL_LIMIT = 24
+#: Akışta yarım kalan ``[Dosya.pdf, s. 12`` gibi işaretleri tutmak için üst sınır.
+_STREAM_TAIL_LIMIT = 64
+
+#: Reddetme cümlesini büyük/küçük harf ve noktalama duyarsız karşılaştırmak için.
+_MATCH_TRANSLATION = str.maketrans(
+    {
+        "İ": "i",
+        "I": "i",
+        "ı": "i",
+        "Â": "a",
+        "â": "a",
+        "Î": "i",
+        "î": "i",
+        "Û": "u",
+        "û": "u",
+        "ç": "c",
+        "Ç": "c",
+        "ğ": "g",
+        "Ğ": "g",
+        "ö": "o",
+        "Ö": "o",
+        "ş": "s",
+        "Ş": "s",
+        "ü": "u",
+        "Ü": "u",
+    }
+)
+_NON_WORD_RE = re.compile(r"[^\w]+", re.UNICODE)
+
+
+def _match_key(text: str) -> str:
+    folded = str(text or "").translate(_MATCH_TRANSLATION).casefold()
+    return " ".join(_NON_WORD_RE.sub(" ", folded).split())
+
+
+_NO_ANSWER_KEY = _match_key(NO_ANSWER_TEXT)
+
+
+def is_grounded(answer: str) -> bool:
+    """Yanıt reddetme cümlesini içermiyorsa ``True`` döner.
+
+    Karşılaştırma büyük/küçük harf, Türkçe karakter ve noktalama duyarsızdır;
+    model cümleyi biraz farklı yazsa bile ``grounded`` yanlış hesaplanmaz.
+    """
+    return _NO_ANSWER_KEY not in _match_key(answer)
+
+
+def _parse_marker_numbers(raw: str) -> list[int] | None:
+    """``1``, ``1,3`` veya ``1-3`` metnini tekilleştirilmiş sayı listesine çevirir."""
+    numbers: list[int] = []
+    for part in re.split(r"\s*[,;]\s*", raw.strip()):
+        part = part.strip()
+        if not part:
+            continue
+        range_match = _RANGE_RE.match(part)
+        if range_match:
+            start, end = int(range_match.group(1)), int(range_match.group(2))
+            if start > end:
+                start, end = end, start
+            if end - start > _MAX_RANGE_SPAN:
+                return None
+            numbers.extend(range(start, end + 1))
+        elif part.isdigit():
+            numbers.append(int(part))
+        else:
+            return None
+    return numbers or None
 
 
 def _canonical_label(chunks: Sequence[RetrievedChunk], index: int) -> str | None:
@@ -55,15 +126,19 @@ def normalize_citation_markers(text: str, chunks: Sequence[RetrievedChunk]) -> s
 
     Küçük yerel modeller bağlam numarasıyla atıf yapmaya eğilimlidir; sayfa numarası
     her zaman bağlamdan (getirilen parçadan) alınır, modelin yazdığı sayfaya güvenilmez.
-    Aralık dışı numaralar olduğu gibi bırakılır.
+    ``[Kaynak 1]`` ve ``[1-3]`` biçimleri de normalize edilir; aralık dışı numaralar
+    ve matris gibi sayısal olmayan içerikler olduğu gibi bırakılır.
     """
 
     def _replace(match: re.Match[str]) -> str:
+        numbers = _parse_marker_numbers(match.group(1))
+        if not numbers:
+            return match.group(0)
         labels: list[str] = []
-        for raw in re.split(r"\s*[,;]\s*", match.group(1)):
-            label = _canonical_label(chunks, int(raw))
+        for number in numbers:
+            label = _canonical_label(chunks, number)
             if label is None:
-                # Sayısal olmayan/aralık dışı içerik (ör. matris) olduğu gibi kalır.
+                # Aralık dışı numara: metni olduğu gibi koru (uydurma atıf üretme).
                 return match.group(0)
             if label not in labels:
                 labels.append(label)
@@ -142,10 +217,14 @@ class QaService:
     def build_citations(
         chunks: Sequence[RetrievedChunk], max_items: int = 8
     ) -> list[Citation]:
-        """Parçalardan (dosya, sayfa) bazında tekilleştirilmiş atıf listesi üretir."""
+        """Parçalardan (belge, sayfa) bazında tekilleştirilmiş atıf listesi üretir.
+
+        Anahtar ``(doc_id, page_number)``: aynı adlı iki farklı PDF'in aynı
+        sayfası tek atıfa düşmez; ``doc_id`` yoksa dosya adına düşülür.
+        """
         seen: dict[tuple[str, int], Citation] = {}
         for chunk in chunks:
-            key = (chunk.file_name, chunk.page_number)
+            key = (chunk.doc_id or chunk.file_name, chunk.page_number)
             if key in seen:
                 continue
             seen[key] = Citation(
@@ -198,7 +277,7 @@ class QaService:
             used_chunks=selected,
             model=self._llm.model,
             latency_ms=_elapsed_ms(started),
-            grounded=NO_ANSWER_TEXT not in answer,
+            grounded=is_grounded(answer),
         )
 
     async def stream_answer(
@@ -239,12 +318,14 @@ class QaService:
 
         try:
             pending = ""
+            collected: list[str] = []
             async for delta in self._llm.stream_chat(
                 self._messages(question, selected, history),
                 temperature=self._settings.llm_temperature,
             ):
                 if not delta:
                     continue
+                collected.append(delta)
                 ready, pending = split_stream_tail(pending + delta)
                 if ready:
                     yield {
@@ -266,6 +347,7 @@ class QaService:
             "data": {
                 "latency_ms": _elapsed_ms(started),
                 "model": self._llm.model,
+                "grounded": is_grounded("".join(collected)),
                 "citations": [citation.model_dump(mode="json") for citation in citations],
             },
         }

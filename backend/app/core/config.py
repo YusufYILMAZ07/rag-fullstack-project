@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     #: Sayfada bundan az metin varsa sayfa "taranmış" kabul edilip OCR denenir.
     ocr_min_page_chars: int = Field(default=60, ge=0)
     ocr_dpi: int = Field(default=150, ge=72, le=600)
+    #: OCR satırlarının kabul edilmesi için gereken en düşük güven (0-1).
+    #: Düşük değer gürültüyü, yüksek değer gerçek metni kaybettirir.
+    ocr_min_confidence: float = Field(default=0.35, ge=0.0, le=1.0)
     #: 0 = sınırsız (güvenlik valfi). Varsayılan: ilk 40 sayfa OCR'lanır.
     ocr_max_pages: int = Field(default=40, ge=0)
     pdf_max_mb: int = Field(default=50, ge=1)

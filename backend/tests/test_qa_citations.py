@@ -1,18 +1,24 @@
-"""Atıf normalizasyonu ve SSE akış tamponu testleri (LLM çağrısı yapılmaz)."""
+"""Atıf normalizasyonu, grounded tespiti ve SSE akış tamponu testleri (LLM çağrısı yok)."""
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
-from app.rag.qa import QaService, normalize_citation_markers, split_stream_tail
+from app.rag.prompts import NO_ANSWER_TEXT
+from app.rag.qa import (
+    QaService,
+    is_grounded,
+    normalize_citation_markers,
+    split_stream_tail,
+)
 from app.rag.retriever import RetrievedChunk
 
 
-def _chunk(chunk_id: str, file_name: str, page: int) -> RetrievedChunk:
+def _chunk(chunk_id: str, file_name: str, page: int, doc_id: str = "d1") -> RetrievedChunk:
     return RetrievedChunk(
         chunk_id=chunk_id,
         text=f"{file_name} sayfa {page} metni",
-        metadata={"file_name": file_name, "page_number": page, "doc_id": "d1"},
+        metadata={"file_name": file_name, "page_number": page, "doc_id": doc_id},
         fused_score=0.5,
     )
 
@@ -46,6 +52,58 @@ def test_canonical_marker_is_untouched() -> None:
     assert normalize_citation_markers(text, CHUNKS) == text
 
 
+def test_kaynak_prefixed_marker_is_normalized() -> None:
+    text = normalize_citation_markers("Türev anlık hızdır [Kaynak 1].", CHUNKS)
+    assert text == "Türev anlık hızdır [Ders.pdf, s. 3]."
+
+
+def test_range_marker_expands_to_all_pages() -> None:
+    text = normalize_citation_markers("İki kaynak [1-2] bunu söyler.", CHUNKS)
+    assert "[Ders.pdf, s. 3; Ek.pdf, s. 7]" in text
+
+
+def test_out_of_range_number_is_left_untouched() -> None:
+    text = "Bilinmeyen kaynak [3]."
+    assert normalize_citation_markers(text, CHUNKS) == text
+
+
+def test_huge_numeric_range_is_not_treated_as_citation() -> None:
+    text = "İndis aralığı [1-50] olarak verilir."
+    assert normalize_citation_markers(text, CHUNKS) == text
+
+
+def test_grounded_detects_refusal_with_case_and_punctuation_differences() -> None:
+    assert is_grounded("Türev anlık hızdır [Ders.pdf, s. 3].")
+    assert not is_grounded(NO_ANSWER_TEXT)
+    assert not is_grounded(NO_ANSWER_TEXT.upper())
+    assert not is_grounded("bu bilgi yukledigin materyallerde bulunamadi")
+    assert not is_grounded(NO_ANSWER_TEXT.rstrip(".") + "!!!")
+
+
+def test_build_citations_dedupes_same_document_and_page() -> None:
+    chunks = [
+        _chunk("c1", "Ders.pdf", 3),
+        _chunk("c2", "Ders.pdf", 3),
+        _chunk("c3", "Ders.pdf", 4),
+    ]
+
+    citations = QaService.build_citations(chunks)
+
+    assert [(item.doc_id, item.page_number) for item in citations] == [("d1", 3), ("d1", 4)]
+    assert citations[0].chunk_id == "c1"
+
+
+def test_build_citations_keeps_same_name_from_different_documents() -> None:
+    chunks = [
+        _chunk("c1", "Ders.pdf", 5, doc_id="d1"),
+        _chunk("c2", "Ders.pdf", 5, doc_id="d2"),
+    ]
+
+    citations = QaService.build_citations(chunks)
+
+    assert {item.doc_id for item in citations} == {"d1", "d2"}
+
+
 def test_split_stream_tail_waits_for_closing_bracket() -> None:
     ready, tail = split_stream_tail("Türev [")
     assert ready == "Türev "
@@ -61,7 +119,7 @@ def test_split_stream_tail_waits_for_closing_bracket() -> None:
 
 
 def test_split_stream_tail_releases_oversized_tail() -> None:
-    buffer = "[" + "x" * 30
+    buffer = "[" + "x" * 80
     ready, tail = split_stream_tail(buffer)
     assert ready == buffer
     assert tail == ""
@@ -109,5 +167,22 @@ async def test_stream_answer_normalizes_marker_split_across_tokens(settings) -> 
 
     assert [event["event"] for event in events][:2] == ["meta", "citations"]
     assert events[-1]["event"] == "done"
+    assert events[-1]["data"]["grounded"] is True
     tokens = "".join(event["data"]["text"] for event in events if event["event"] == "token")
     assert tokens == "Türev [Ders.pdf, s. 3] anlık hızdır."
+
+
+async def test_stream_done_reports_ungrounded_refusal(settings) -> None:
+    service = QaService(
+        settings,
+        _StubRetriever(CHUNKS),  # type: ignore[arg-type]
+        _StubLlm([NO_ANSWER_TEXT.upper()]),  # type: ignore[arg-type]
+    )
+
+    events = [
+        event
+        async for event in service.stream_answer(question="Kuantum nedir?", course_id="course-1")
+    ]
+
+    assert events[-1]["event"] == "done"
+    assert events[-1]["data"]["grounded"] is False

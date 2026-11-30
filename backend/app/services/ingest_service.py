@@ -238,7 +238,16 @@ class IngestService:
         warnings = list(extraction.warnings)
         if removed_lines:
             warnings.append(f"{removed_lines} tekrar eden üstbilgi/altbilgi satırı temizlendi.")
-        if extraction.char_count == 0:
+
+        # ``char_count`` temizlikten SONRA yeniden hesaplanır: üstbilgi temizliği
+        # sayfaları boşaltmış olabilir ve eski değer yanıltıcı olurdu.
+        char_count = extraction.char_count
+        if char_count == 0:
+            if removed_lines:
+                raise ValidationAppError(
+                    "PDF metni yalnızca tekrar eden üstbilgi/altbilgi satırlarından "
+                    "oluşuyordu; indekslenecek içerik kalmadı."
+                )
             raise ValidationAppError(
                 "PDF'ten metin çıkarılamadı. Belge taranmışsa OCR kurulumunu doğrulayın."
             )
@@ -279,7 +288,7 @@ class IngestService:
         )
         return _Prepared(
             page_count=extraction.page_count,
-            char_count=extraction.char_count,
+            char_count=char_count,
             ocr_pages=extraction.ocr_pages,
             table_count=extraction.table_count,
             removed_repeated_lines=removed_lines,

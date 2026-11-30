@@ -35,6 +35,42 @@ ProgressCallback = Callable[[dict[str, Any]], Awaitable[None]]
 
 _SOURCES_HEADING_RE = re.compile(r"(?im)^#{1,6}\s*Kaynaklar\s*$")
 
+#: Türkçe büyük/küçük harf katlaması (``İÇERİK`` → ``icerik``).
+_FOLD_TRANSLATION = str.maketrans(
+    {
+        "İ": "i",
+        "I": "i",
+        "ı": "i",
+        "Â": "a",
+        "â": "a",
+        "Î": "i",
+        "î": "i",
+        "Û": "u",
+        "û": "u",
+        "ç": "c",
+        "Ç": "c",
+        "ğ": "g",
+        "Ğ": "g",
+        "ö": "o",
+        "Ö": "o",
+        "ş": "s",
+        "Ş": "s",
+        "ü": "u",
+        "Ü": "u",
+    }
+)
+_EMPTY_SUMMARY_RE = re.compile(r"^[^a-z0-9]*icerik\s+yok\b")
+
+
+def _fold(text: str) -> str:
+    """Türkçe karakterleri ASCII'ye indirip küçük harfe çevirir."""
+    return str(text or "").translate(_FOLD_TRANSLATION).casefold()
+
+
+def _is_empty_summary(text: str) -> bool:
+    """Modelin ``İÇERİK YOK`` / ``Icerik yok.`` gibi boş özet işaretlerini yakalar."""
+    return bool(_EMPTY_SUMMARY_RE.match(_fold(text).strip()))
+
 
 @dataclass(slots=True)
 class NoteUnit:
@@ -79,9 +115,24 @@ def _pack(items: Sequence[str], budget: int) -> list[list[str]]:
     return batches
 
 
-def _record_sort_key(record: VectorRecord) -> tuple[str, int, int]:
+def _clip_text(text: str, budget: int) -> str:
+    """Metni ``budget`` karakteri aşmayacak biçimde başından/sonundan kırpar."""
+    if len(text) <= budget:
+        return text
+    if budget <= 5:
+        return text[:budget]
+    marker = " … "
+    room = budget - len(marker)
+    head = (room * 2) // 3
+    tail = room - head
+    return text[:head].rstrip() + marker + text[-tail:].lstrip()
+
+
+def _record_sort_key(record: VectorRecord) -> tuple[str, str, int, int]:
+    """Kitaplar arası sıralamayı deterministik yapar: önce belge, sonra sayfa."""
     metadata = record.metadata or {}
     return (
+        str(metadata.get("doc_id") or ""),
         str(metadata.get("file_name") or "").casefold(),
         int(metadata.get("page_number") or 0),
         int(metadata.get("chunk_index") or 0),
@@ -164,10 +215,17 @@ class NoteService:
                 temperature=0.2,
             )
         else:
-            summaries = await self._map_units(
+            units = await self._condense_units(
+                units, on_progress=on_progress, warnings=warnings
+            )
+            summaries, map_warnings = await self._map_units(
                 units, note_format=note_format, focus=focus, on_progress=on_progress
             )
-            condensed = await self._reduce_all(summaries, on_progress=on_progress)
+            warnings.extend(map_warnings)
+            condensed, reduce_warnings = await self._reduce_all(
+                summaries, on_progress=on_progress
+            )
+            warnings.extend(reduce_warnings)
             await self._progress(
                 on_progress, stage="final", message="Nihai not yazılıyor", progress=0.92
             )
@@ -293,8 +351,10 @@ class NoteService:
         note_format: NoteFormat,
         focus: NoteFocus,
         on_progress: ProgressCallback | None,
-    ) -> list[str]:
+    ) -> tuple[list[str], list[str]]:
+        """Her birimi özetler; kalıcı olarak başarısız birim atlanır (not üretimi sürer)."""
         summaries: list[str] = []
+        warnings: list[str] = []
         total = len(units)
         for position, unit in enumerate(units, start=1):
             await self._progress(
@@ -305,17 +365,23 @@ class NoteService:
                 message=f"Bölüm {position}/{total} özetleniyor ({unit.label})",
                 progress=0.05 + 0.55 * (position / max(1, total)),
             )
-            summary = await self._llm.chat(
-                build_map_messages(
-                    text=unit.render(),
-                    label=unit.label,
-                    note_format=note_format,
-                    focus=focus,
-                ),
-                temperature=0.1,
-            )
+            try:
+                summary = await self._chat_with_retry(
+                    build_map_messages(
+                        text=unit.render(),
+                        label=unit.label,
+                        note_format=note_format,
+                        focus=focus,
+                    ),
+                    temperature=0.1,
+                    what=f"Bölüm {position} özeti ({unit.label})",
+                )
+            except UpstreamError as exc:
+                logger.warning("Bölüm özetlenemedi, atlanıyor (%s): %s", unit.label, exc)
+                warnings.append(f"{unit.label} bölümü özetlenemedi, atlandı.")
+                continue
             cleaned = summary.strip()
-            if not cleaned or cleaned.upper().startswith("İÇERİK YOK"):
+            if not cleaned or _is_empty_summary(cleaned):
                 continue
             summaries.append(f"## {unit.label}\n{cleaned}")
 
@@ -323,12 +389,97 @@ class NoteService:
             raise UpstreamError(
                 "Model hiçbir bölümden özet üretemedi; yerel modeli ve ayarlarını kontrol edin."
             )
-        return summaries
+        return summaries, warnings
+
+    async def _condense_units(
+        self,
+        units: Sequence[NoteUnit],
+        *,
+        on_progress: ProgressCallback | None,
+        warnings: list[str],
+    ) -> list[NoteUnit]:
+        """Birleştirme sonrası bütçeyi aşan birimleri ön-reduce katmanıyla küçültür.
+
+        ``_merge_to_limit`` birim sayısını sınırlarken metin uzunluğunu ikiye
+        katlar; ön-reduce olmadan map istemi ``note_map_input_chars`` sınırını
+        aşabilir. Model başarısız olursa deterministik kırpma devreye girer, yani
+        bütçe her koşulda korunur.
+        """
+        budget = self._settings.note_map_input_chars
+        condensed: list[NoteUnit] = []
+        total = len(units)
+        for position, unit in enumerate(units, start=1):
+            if len(unit.render()) <= budget:
+                condensed.append(unit)
+                continue
+
+            batches = _pack(unit.texts, budget)
+            summaries: list[str] = []
+            for batch_index, batch in enumerate(batches, start=1):
+                await self._progress(
+                    on_progress,
+                    stage="condense",
+                    index=batch_index,
+                    total=len(batches),
+                    message=(
+                        f"Uzun bölüm {position}/{total} sıkıştırılıyor "
+                        f"({batch_index}/{len(batches)})"
+                    ),
+                    progress=0.05 + 0.1 * (position / max(1, total)),
+                )
+                try:
+                    summaries.append(
+                        await self._chat_with_retry(
+                            build_reduce_messages(
+                                notes="\n\n".join(batch),
+                                label=f"{unit.label} (ön özet {batch_index}/{len(batches)})",
+                            ),
+                            temperature=0.15,
+                            what=f"Bölüm {position} ön özeti ({batch_index})",
+                        )
+                    )
+                except UpstreamError:
+                    # Not üretimini durdurmak yerine ham metinle devam et.
+                    warnings.append(f"{unit.label}: ön özet üretilemedi, ham metin kullanıldı.")
+                    summaries.append("\n\n".join(batch))
+
+            replacement = NoteUnit(
+                index=unit.index,
+                texts=summaries,
+                pages=list(unit.pages),
+                files=list(unit.files),
+            )
+            condensed.append(self._fit_unit(replacement, budget))
+        return condensed
+
+    @staticmethod
+    def _fit_unit(unit: NoteUnit, budget: int) -> NoteUnit:
+        """Birimin render uzunluğunu kesin olarak ``budget`` altına indirir."""
+        rendered = unit.render()
+        if len(rendered) > budget:
+            unit.texts = [_clip_text(rendered, budget)]
+        unit.char_count = len(unit.render())
+        return unit
+
+    async def _chat_with_retry(
+        self, messages: list[dict[str, str]], *, temperature: float, what: str
+    ) -> str:
+        """LLM çağrısını bir kez yeniden dener; kalıcı hatada ``UpstreamError``."""
+        last_error: Exception | None = None
+        for attempt in range(1, 3):
+            try:
+                return await self._llm.chat(messages, temperature=temperature)
+            except Exception as exc:
+                last_error = exc
+                logger.warning("%s başarısız (deneme %d/2): %s", what, attempt, exc)
+        raise UpstreamError(f"{what} tamamlanamadı: {last_error}")
 
     async def _reduce_all(
         self, summaries: Sequence[str], *, on_progress: ProgressCallback | None
-    ) -> str:
+    ) -> tuple[str, list[str]]:
+        """Ara özetleri ``note_reduce_input_chars`` bütçesine indirger."""
         budget = self._settings.note_reduce_input_chars
+        warnings: list[str] = []
         current = list(summaries)
         steps = 0
         while len(current) > 1 and sum(len(item) for item in current) > budget and steps < 6:
@@ -345,18 +496,26 @@ class NoteService:
                     message=f"Ara özet {position}/{len(batches)} birleştiriliyor",
                     progress=0.6 + 0.3 * (position / len(batches)),
                 )
-                merged.append(
-                    await self._llm.chat(
-                        build_reduce_messages(
-                            notes="\n\n".join(batch),
-                            label=f"Birleşik bölüm {steps + 1}.{position}",
-                        ),
-                        temperature=0.15,
+                try:
+                    merged.append(
+                        await self._chat_with_retry(
+                            build_reduce_messages(
+                                notes="\n\n".join(batch),
+                                label=f"Birleşik bölüm {steps + 1}.{position}",
+                            ),
+                            temperature=0.15,
+                            what=f"Ara özet {steps + 1}.{position}",
+                        )
                     )
-                )
+                except UpstreamError:
+                    # Ham özetleri korumak, içeriği tamamen kaybetmekten iyidir.
+                    warnings.append(
+                        f"Ara özet {steps + 1}.{position} üretilemedi; ham özetler korundu."
+                    )
+                    merged.append("\n\n".join(batch))
             current = merged
             steps += 1
-        return "\n\n".join(current).strip()
+        return "\n\n".join(current).strip(), warnings
 
     def _finalize(
         self, markdown: str, *, title: str, sources: dict[str, list[int]]
