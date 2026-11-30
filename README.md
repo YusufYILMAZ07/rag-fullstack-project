@@ -94,7 +94,7 @@ offline-ders-notu/
 │   │   ├── dataset/                 # 3 sentetik PDF (15 sayfa) + 25 soruluk altın küme
 │   │   ├── results/                 # retrieval.json, e2e.json (mock koşusu)
 │   │   └── generate_report.py       # docs/benchmark_report.md + .tex (+ --charts → PNG)
-│   └── tests/                       # 19 test dosyası (SSE dahil), 190 test (~7 sn)
+│   └── tests/                       # 20 test dosyası (SSE dahil), 190 test (~7 sn)
 ├── frontend/                        # Flutter istemcisi (Adım 3 — hazır)
 │   ├── lib/
 │   │   ├── core/                    # config (API_BASE_URL + ayar), M3 tema, SSE, SM-2
