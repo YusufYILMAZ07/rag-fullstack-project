@@ -13,6 +13,7 @@ import '../../providers/sync_controller.dart';
 import '../common/widgets/confirm_dialog.dart';
 import '../common/widgets/empty_state.dart';
 import '../common/widgets/engine_badge.dart';
+import 'widgets/citation_card.dart';
 
 /// Kaynak atıflı RAG sohbeti: canlı SSE yanıtı + offline geçmiş.
 class ChatScreen extends ConsumerStatefulWidget {
@@ -663,87 +664,20 @@ class _CitationList extends StatelessWidget {
               color: theme.colorScheme.primary,
             ),
             const SizedBox(width: 6),
-            Text(
-              'Kaynaklar (${citations.length})',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.primary,
+            Flexible(
+              child: Text(
+                'Kaynaklar (${citations.length}) · vurgulu sayfa için dokun',
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 6),
-        for (final citation in citations) _CitationCard(citation: citation),
+        for (final citation in citations) CitationCard(citation: citation),
       ],
-    );
-  }
-}
-
-class _CitationCard extends StatelessWidget {
-  const _CitationCard({required this.citation});
-
-  final Citation citation;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.18),
-        ),
-      ),
-      child: Theme(
-        data: theme.copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          dense: true,
-          leading: Icon(
-            Icons.article_outlined,
-            size: 16,
-            color: theme.colorScheme.primary,
-          ),
-          title: Text(
-            citation.label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          subtitle: citation.snippet.isEmpty
-              ? null
-              : Text(
-                  citation.snippet,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall,
-                ),
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SelectableText(
-                citation.snippet.isEmpty
-                    ? 'Bu kaynak için alıntı metni dönmedi.'
-                    : citation.snippet,
-                style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
-              ),
-            ),
-            if (citation.score > 0)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'benzerlik: ${citation.score.toStringAsFixed(3)}',
-                    style: theme.textTheme.labelSmall,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

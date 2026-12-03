@@ -4,6 +4,8 @@
   (202 döner; indeksleme arka planda sürer)
 * ``GET /courses/{course_id}/documents`` — dersin belgeleri
 * ``GET /documents/{id}`` — belge ayrıntısı/durumu
+* ``GET /documents/{id}/pages/{page}/preview`` — sayfanın PNG önizlemesi
+  (opsiyonel ``q`` ile kaynak atfı vurgulanır)
 * ``GET /documents/{id}/status`` — indeksleme ilerlemesi (**SSE**)
 * ``DELETE /documents/{id}`` — belgeyi, vektörlerini ve PDF dosyasını siler
 
@@ -17,9 +19,20 @@ import asyncio
 import hashlib
 import logging
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,6 +52,7 @@ from ..db.models import Course, Document
 from ..db.session import get_session, get_session_factory
 from ..deps import get_ingest_service, get_progress_hub
 from ..schemas.document import DocumentDeleteResult, DocumentProgress, DocumentRead
+from ..services import pdf_service
 from ..services.ingest_service import IngestService
 from ..services.progress_hub import ProgressHub
 
@@ -48,6 +62,8 @@ router = APIRouter(tags=["documents"])
 
 _READ_CHUNK_BYTES = 1024 * 1024
 _TERMINAL_STATUSES = frozenset({DocumentStatus.READY.value, DocumentStatus.FAILED.value})
+#: Önizleme yanıtı tarayıcı/istemci önbelleğinde kısa süre tutulur (diskten okuma).
+_PREVIEW_CACHE_CONTROL = "private, max-age=3600"
 _STAGE_STATUS: dict[str, DocumentStatus] = {
     "stored": DocumentStatus.PENDING,
     "extracted": DocumentStatus.INDEXING,
@@ -122,6 +138,15 @@ async def _get_document(session: AsyncSession, document_id: str) -> Document:
     if document is None:
         raise NotFoundError("Belge bulunamadı.", details={"document_id": document_id})
     return document
+
+
+def _resolve_document_path(document: Document) -> Path:
+    """Belgenin diskteki PDF yolunu çözer (kayıt boşsa kurallı yola düşer)."""
+    stored = (document.stored_path or "").strip()
+    if stored:
+        return Path(stored)
+    # Eski kayıtlarda `stored_path` boş olabilir: yükleme kuralı bellidir.
+    return get_settings().upload_dir / document.course_id / f"{document.id}.pdf"
 
 
 async def run_ingest(
@@ -269,6 +294,64 @@ async def get_document(
 ) -> DocumentRead:
     document = await _get_document(session, document_id)
     return DocumentRead.model_validate(document)
+
+
+@router.get(
+    "/documents/{document_id}/pages/{page_number}/preview",
+    response_class=Response,
+    responses={
+        200: {"content": {"image/png": {}}, "description": "Sayfanın PNG görüntüsü"},
+        404: {"description": "Belge veya diskteki PDF dosyası bulunamadı"},
+        422: {"description": "Sayfa numarası/dpi aralık dışında"},
+    },
+    summary="Sayfa kanıtı önizlemesi (PNG, opsiyonel vurgu)",
+)
+async def document_page_preview(
+    document_id: str,
+    page_number: int,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    q: Annotated[
+        str | None,
+        Query(
+            max_length=200,
+            description="Sayfada vurgulanacak alıntı (ilk anlamlı 4–8 kelimesi işaretlenir)",
+        ),
+    ] = None,
+    dpi: Annotated[int, Query(ge=72, le=200, description="Görüntü çözünürlüğü")] = 130,
+) -> Response:
+    """Belgenin tek sayfasını PNG olarak döndürür; ``q`` verilirse alıntı vurgulanır.
+
+    Sohbetteki kaynak atfı tıklandığında istemci bu ucu çağırır: kullanıcı
+    yanıtın hangi sayfadan geldiğini **görerek** doğrular. Görüntü üretimi CPU
+    yoğun olduğu için olay döngüsü bloklanmaz (``asyncio.to_thread``).
+    """
+    document = await _get_document(session, document_id)
+    path = _resolve_document_path(document)
+    if not path.is_file():
+        raise NotFoundError(
+            "Belgenin PDF dosyası diskte bulunamadı; yeniden yüklemeniz gerekebilir.",
+            details={"document_id": document_id},
+        )
+
+    highlight = (q or "").strip() or None
+    png = await asyncio.to_thread(
+        pdf_service.render_page_preview,
+        path,
+        page_number,
+        dpi=dpi,
+        highlight_text=highlight,
+    )
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={
+            "Cache-Control": _PREVIEW_CACHE_CONTROL,
+            # Vurgu metni önbellek anahtarına girsin: aynı sayfa farklı alıntılarla istenir.
+            "X-Preview-Highlight": hashlib.sha256(
+                (highlight or "").encode("utf-8")
+            ).hexdigest()[:16],
+        },
+    )
 
 
 @router.get("/documents/{document_id}/status", summary="İndeksleme ilerlemesi (SSE)")

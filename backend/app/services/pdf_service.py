@@ -12,13 +12,14 @@ Strateji
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from ..core.config import Settings
-from ..core.errors import ValidationAppError
+from ..core.errors import NotFoundError, ValidationAppError
 from . import ocr_service, text_service
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,16 @@ PageProgress = Callable[[int, int], None]
 
 #: Tablo çıkarımının denenmesi için gereken en az metin satırı (``find_tables`` pahalı).
 _TABLE_MIN_LINES = 3
+
+#: Kanıt vurgusu için aranan ifadenin en az/en çok kelime sayısı.
+_HIGHLIGHT_MIN_WORDS = 4
+_HIGHLIGHT_MAX_WORDS = 8
+
+#: Kelime ayırıcı (boşluk/sekme/satır sonu).
+_WORD_RE = re.compile(r"\S+")
+
+#: Kelime kenarlarındaki noktalama; arama ifadesini bozmasın diye kırpılır.
+_WORD_STRIP = ".,;:!?()[]{}<>\"'“”‘’«»…-–—*#/\\|"
 
 
 @dataclass(slots=True)
@@ -346,3 +357,132 @@ def clean_repeated_lines(
     return text_service.strip_running_headers(
         extraction.pages, threshold=settings.pdf_repeat_line_threshold
     )
+
+
+def _highlight_words(text: str) -> list[str]:
+    """Vurgu araması için metnin ilk anlamlı kelimelerini döndürür.
+
+    Yalnızca noktalama işaretlerinden oluşan (``"---"``, ``"|"``) veya tek
+    karakterlik parçalar atlanır: bunlar ``search_for`` için anlamsızdır ve
+    yanlış yerlere vurgu koyar. En fazla :data:`_HIGHLIGHT_MAX_WORDS` kelime
+    tutulur; daha uzun arama ifadeleri PDF'te nadiren birebir bulunur.
+    """
+    words: list[str] = []
+    for raw in _WORD_RE.findall(text or ""):
+        token = raw.strip(_WORD_STRIP)
+        if len(token) < 2 or not any(char.isalnum() for char in token):
+            continue
+        words.append(token)
+        if len(words) >= _HIGHLIGHT_MAX_WORDS:
+            break
+    return words
+
+
+def _apply_highlight(page: Any, text: str) -> int:
+    """Alıntının ilk anlamlı 4–8 kelimesini sayfada sarı yarı-saydam vurgular.
+
+    Arama ifadesi birebir bulunamazsa daha kısa (8 → 4 kelime) parçalarla
+    yeniden denenir: PDF metni satır sonu/tire ile bölünmüş olabilir ve uzun
+    ifadeler bu yüzden eşleşmez. Eklenen vurgu sayısını döndürür.
+    """
+    words = _highlight_words(text)
+    if not words:
+        return 0
+    # 8'den 4'e doğru küçülen adaylar; 4'ten kısa alıntılarda tek aday kalır.
+    upper = min(len(words), _HIGHLIGHT_MAX_WORDS)
+    sizes = list(range(upper, _HIGHLIGHT_MIN_WORDS - 1, -1))
+    if not sizes:
+        sizes = [len(words)]
+    for size in sizes:
+        phrase = " ".join(words[:size])
+        try:
+            rects = page.search_for(phrase)
+        except Exception:  # pragma: no cover - bozuk sayfa/metin katmanı
+            logger.debug("Vurgu araması başarısız: %r", phrase, exc_info=True)
+            return 0
+        if not rects:
+            continue
+        added = 0
+        for rect in rects:
+            try:
+                annot = page.add_highlight_annot(rect)
+                if annot is not None:
+                    # Görünüm akışı (PDF yeniden açılmadan) hemen güncellensin.
+                    annot.update()
+                added += 1
+            except Exception:  # pragma: no cover - açıklama eklenemeyen sayfa
+                logger.debug("Vurgu açıklaması eklenemedi", exc_info=True)
+        if added:
+            return added
+    return 0
+
+
+def _render_open_document(
+    document: Any,
+    page_number: int,
+    *,
+    dpi: int,
+    highlight_text: str | None,
+) -> bytes:
+    """Açık bir PyMuPDF belgesinden tek sayfayı PNG baytlarına çevirir."""
+    if getattr(document, "needs_pass", False):
+        raise ValidationAppError("PDF parola korumalı; sayfa önizlemesi oluşturulamıyor.")
+    page_count = int(document.page_count)
+    if page_number < 1 or page_number > page_count:
+        raise ValidationAppError(
+            f"Sayfa numarası belge aralığının dışında (1–{page_count}).",
+            details={"page_number": page_number, "page_count": page_count},
+        )
+
+    page = None
+    pixmap = None
+    try:
+        page = document.load_page(page_number - 1)
+        if highlight_text:
+            _apply_highlight(page, highlight_text)
+        try:
+            # `alpha=False`: saydamlık katmanı PNG'yi büyütür, kanıt için gereksiz.
+            pixmap = page.get_pixmap(dpi=dpi, alpha=False)
+        except Exception as exc:  # pragma: no cover - bozuk/boş sayfa
+            raise ValidationAppError("Sayfa görüntüsü oluşturulamadı.") from exc
+        return pixmap.tobytes("png")
+    finally:
+        # Büyük sayfalarda pixmap bellekte kalmasın (200 dpi'da onlarca MB).
+        pixmap = None
+        page = None
+
+
+def render_page_preview(
+    path: Path,
+    page_number: int,
+    *,
+    dpi: int = 130,
+    highlight_text: str | None = None,
+) -> bytes:
+    """Tek bir PDF sayfasını PNG baytlarına çevirir (CPU işi: ``asyncio.to_thread``).
+
+    ``highlight_text`` verilirse metnin ilk anlamlı 4–8 kelimesi sayfada sarı,
+    yarı-saydam bir vurgu ile işaretlenir; sohbet yanıtındaki kaynak atfı
+    böylece tıklanabilir görsel kanıta dönüşür.
+
+    Hatalar uygulama hata zarfına uygun biçimde fırlatılır: dosya diskte yoksa
+    ``404`` (``NotFoundError``), sayfa numarası aralık dışındaysa ``422``
+    (``ValidationAppError``).
+    """
+    if not path.exists():
+        raise NotFoundError(
+            "Belgenin PDF dosyası diskte bulunamadı; yeniden yüklemeniz gerekebilir.",
+            details={"path": str(path)},
+        )
+    pymupdf = _import_pymupdf()
+    try:
+        with pymupdf.open(str(path)) as document:
+            return _render_open_document(
+                document, page_number, dpi=dpi, highlight_text=highlight_text
+            )
+    except ValidationAppError:
+        raise
+    except Exception as exc:
+        raise ValidationAppError(
+            "PDF açılamadı; dosya bozuk veya desteklenmeyen biçimde olabilir."
+        ) from exc

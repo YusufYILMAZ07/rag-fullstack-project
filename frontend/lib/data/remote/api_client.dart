@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -313,6 +314,63 @@ class ApiClient {
   /// İndeksleme ilerlemesi (SSE). Akış belge hazır/hata olunca tamamlanır.
   Stream<SseEvent> documentStatusStream(String documentId) =>
       _sse.connect(uri: _uri('/api/documents/$documentId/status'));
+
+  /// Sayfa kanıtı önizleme adresi (`GET /api/documents/{id}/pages/{n}/preview`).
+  ///
+  /// [quote] verilirse sunucu alıntının ilk anlamlı 4–8 kelimesini sayfada sarı
+  /// vurguyla işaretler; [dpi] görüntü çözünürlüğüdür (sunucu 72–200 arası
+  /// kabul eder, varsayılan 130).
+  Uri documentPagePreviewUrl(
+    String documentId,
+    int pageNumber, {
+    String? quote,
+    int dpi = 130,
+  }) => _uri('/api/documents/$documentId/pages/$pageNumber/preview', {
+    'q': quote,
+    'dpi': dpi,
+  });
+
+  /// Sayfanın PNG baytlarını indirir (sohbet atfından açılan görsel kanıt).
+  ///
+  /// Görüntü JSON değildir: baytlar doğrudan döndürülür, hata durumunda
+  /// sunucunun hata zarfı [ApiException]'a çevrilir.
+  Future<Uint8List> fetchPagePreview(
+    String documentId,
+    int pageNumber, {
+    String? quote,
+    int dpi = 130,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final uri = documentPagePreviewUrl(
+      documentId,
+      pageNumber,
+      quote: quote,
+      dpi: dpi,
+    );
+    try {
+      final response = await _http
+          .get(uri, headers: const {'accept': 'image/png'})
+          .timeout(timeout);
+      if (response.statusCode >= 400) {
+        throw ApiException.fromHttp(
+          response.statusCode,
+          utf8.decode(response.bodyBytes, allowMalformed: true),
+        );
+      }
+      if (response.bodyBytes.isEmpty) {
+        throw const ApiException('Sunucu boş bir önizleme döndürdü.');
+      }
+      return response.bodyBytes;
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException.network('Sayfa önizlemesi zaman aşımına uğradı.');
+    } on http.ClientException catch (error) {
+      throw ApiException.network(
+        'Sayfa önizlemesi alınamadı: ${error.message}',
+      );
+    }
+  }
 
   // -------------------------------------------------------------------------
   // Ders notları
