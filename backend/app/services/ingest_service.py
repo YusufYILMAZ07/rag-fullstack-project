@@ -218,6 +218,47 @@ class IngestService:
         await self._bm25_store.invalidate(course_id)
         return removed
 
+    async def store_upload(self, stored_path: Path, data: bytes) -> None:
+        """Ham baytları diske yazar (router yükleme yanıtından önce çağırır).
+
+        Dosya istek işlenirken yazıldığı için yükleme yanıtı döndüğü anda PDF
+        diskte hazırdır: silme ucu dosyayı bulur, süreç yeniden başlasa bile
+        içerik kaybolmaz ve arka plan görevi bellekteki baytlara bağımlı kalmaz.
+        """
+        await asyncio.to_thread(self._write_file, stored_path, data)
+
+    @staticmethod
+    async def mark_stale_documents(session: AsyncSession) -> int:
+        """Süreç çöktüğünde yarıda kalan belgeleri ``failed`` durumuna çeker.
+
+        ``pending``/``indexing`` durumundaki kayıtlar için arka plan görevi artık
+        yoktur; arayüzde sonsuza kadar "indeksleniyor" görünmemeleri ve aynı
+        PDF'in yeniden yüklenebilmesi için açılışta işaretlenirler.
+        """
+        stale = (
+            (
+                await session.execute(
+                    select(Document).where(
+                        Document.status.in_(
+                            [DocumentStatus.PENDING.value, DocumentStatus.INDEXING.value]
+                        )
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if not stale:
+            return 0
+        for document in stale:
+            document.status = DocumentStatus.FAILED.value
+            document.error_message = (
+                "İndeksleme yarıda kaldı (sunucu yeniden başladı). PDF'i tekrar yükleyin."
+            )
+        await session.commit()
+        logger.warning("Yarıda kalan %d belge 'failed' olarak işaretlendi", len(stale))
+        return len(stale)
+
     # ----------------------------------------------------------------- internal
     async def _prepare(
         self,
@@ -230,7 +271,25 @@ class IngestService:
         on_progress: ProgressCallback | None,
     ) -> _Prepared:
         settings = self._settings
-        extraction = await asyncio.to_thread(pdf_service.extract_pdf, stored_path, settings)
+        loop = asyncio.get_running_loop()
+
+        def _page_done(done: int, total: int) -> None:
+            """Thread'den çağrılır: ilerleme olayı olay döngüsüne güvenle aktarılır."""
+            if on_progress is None:
+                return
+            payload = {
+                "stage": "extracting",
+                "message": f"{done}/{total} sayfa okundu",
+                "document_id": document_id,
+                "progress": 0.05 + 0.2 * (done / max(total, 1)),
+            }
+            loop.call_soon_threadsafe(
+                lambda: asyncio.ensure_future(self._progress(on_progress, **payload))
+            )
+
+        extraction = await asyncio.to_thread(
+            pdf_service.extract_pdf, stored_path, settings, on_page=_page_done
+        )
         removed_lines = await asyncio.to_thread(
             pdf_service.clean_repeated_lines, extraction, settings
         )
@@ -308,9 +367,7 @@ class IngestService:
         total = len(chunks)
         for start in range(0, total, batch_size):
             batch = chunks[start : start + batch_size]
-            vectors.extend(
-                await self._embedder.embed_documents([chunk.text for chunk in batch])
-            )
+            vectors.extend(await self._embed_batch([chunk.text for chunk in batch]))
             done = min(start + batch_size, total)
             await self._progress(
                 on_progress,
@@ -320,6 +377,28 @@ class IngestService:
                 progress=0.35 + 0.55 * (done / total),
             )
         return vectors
+
+    async def _embed_batch(self, texts: list[str]) -> list[list[float]]:
+        """Bir partiyi vektörleştirir; bellek/bağlam hatasında partiyi ikiye böler.
+
+        ``bge-m3`` çok uzun partilerde (veya bellek baskısı altında) topluca hata
+        döndürebilir. Tek bir başarısız parti tüm belgeyi ``failed`` yapmak yerine
+        yarıya bölünerek yeniden denenir; hata gerçekten kalıcıysa yine yükselir.
+        """
+        try:
+            return await self._embedder.embed_documents(texts)
+        except Exception:
+            if len(texts) <= 1:
+                raise
+            middle = len(texts) // 2
+            logger.warning(
+                "Embedding partisi başarısız (%d parça); iki alt partiye bölünüyor",
+                len(texts),
+                exc_info=True,
+            )
+            return await self._embed_batch(texts[:middle]) + await self._embed_batch(
+                texts[middle:]
+            )
 
     async def _refresh_lexical_index(self, course_id: str) -> None:
         await self._bm25_store.invalidate(course_id)
@@ -444,7 +523,14 @@ class IngestService:
 
     @staticmethod
     def _write_file(path: Path, data: bytes) -> None:
+        """PDF'i diske yazar; router aynı içeriği yazdıysa tekrar yazmaz."""
         path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if path.exists() and path.stat().st_size == len(data):
+                logger.debug("PDF zaten diskte; yeniden yazılmadı: %s", path)
+                return
+        except OSError:  # pragma: no cover - yarış durumu: yazmayı dene
+            logger.debug("Dosya durumu okunamadı: %s", path, exc_info=True)
         path.write_bytes(data)
 
     @staticmethod

@@ -12,6 +12,7 @@ Strateji
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,12 @@ from ..core.errors import ValidationAppError
 from . import ocr_service, text_service
 
 logger = logging.getLogger(__name__)
+
+#: Sayfa ilerlemesini bildiren geri çağırma: ``(tamamlanan, toplam)``.
+PageProgress = Callable[[int, int], None]
+
+#: Tablo çıkarımının denenmesi için gereken en az metin satırı (``find_tables`` pahalı).
+_TABLE_MIN_LINES = 3
 
 
 @dataclass(slots=True)
@@ -98,6 +105,27 @@ def _table_plain(table: Any) -> str:
             # Markdown tabloları başlık ayırıcı satırı olmadan geçerli değildir.
             lines.append("| " + " | ".join(["---"] * width) + " |")
     return "\n".join(lines)
+
+
+def _may_have_tables(page: Any, text: str) -> bool:
+    """``find_tables`` çağrısının anlamlı olup olmadığını ucuz sezgilerle belirler.
+
+    ``page.find_tables()`` vektör çizimlerini tarayarak tablo arar ve taranmış
+    sayfalarda (metin katmanı yok) tamamen boşa çalışır; 100+ sayfalık bir
+    taramada indekslemeyi dakikalarca uzatabilir. Metin katmanı olmayan ya da
+    tablo oluşturamayacak kadar az satır içeren sayfalarda çağrı atlanır.
+    """
+    stripped = text.strip()
+    if len(stripped) < 20:
+        return False
+    if len(stripped.splitlines()) < _TABLE_MIN_LINES:
+        return False
+    try:
+        if not page.get_contents():
+            return False
+    except Exception:  # pragma: no cover - bozuk sayfa: temkinli davran
+        return True
+    return True
 
 
 def _table_markdowns(page: Any) -> list[str]:
@@ -189,8 +217,17 @@ def _ocr_page(page: Any, settings: Settings) -> str:
         logger.info("OCR modülü kurulu değil; taranmış sayfa atlanıyor")
         return ""
     engine = ocr_service.get_engine()
+    pixmap = None
     try:
-        pixmap = page.get_pixmap(dpi=settings.ocr_dpi, alpha=False)
+        # Gri tonlama: renkli rasterleştirmeye göre ~3× daha küçük pixmap →
+        # PNG kodlama + OCR beslemesi belirgin biçimde hızlanır (doğruluk aynı).
+        try:
+            colorspace = _import_pymupdf().csGRAY
+            pixmap = page.get_pixmap(
+                dpi=settings.ocr_dpi, colorspace=colorspace, alpha=False
+            )
+        except Exception:  # pragma: no cover - eski PyMuPDF: renkliye dön
+            pixmap = page.get_pixmap(dpi=settings.ocr_dpi, alpha=False)
         return engine.recognize(
             pixmap.tobytes("png"), min_confidence=settings.ocr_min_confidence
         )
@@ -199,10 +236,22 @@ def _ocr_page(page: Any, settings: Settings) -> str:
             "Sayfa %s OCR sırasında hata verdi", getattr(page, "number", "?"), exc_info=True
         )
         return ""
+    finally:
+        # Büyük sayfalarda pixmap bellekte kalmasın (özellikle 40+ sayfalık taramalar).
+        pixmap = None
 
 
-def extract_pdf(path: Path, settings: Settings) -> PdfExtraction:
-    """PDF dosyasını sayfa sayfa okur (CPU yoğun: ``asyncio.to_thread`` içinde çağırın)."""
+def extract_pdf(
+    path: Path,
+    settings: Settings,
+    *,
+    on_page: PageProgress | None = None,
+) -> PdfExtraction:
+    """PDF dosyasını sayfa sayfa okur (CPU yoğun: ``asyncio.to_thread`` içinde çağırın).
+
+    ``on_page`` verilirse her sayfa bittiğinde ``(tamamlanan, toplam)`` ile
+    çağrılır; SSE ilerleme çubuğu uzun taramalarda donmuş görünmez.
+    """
     pymupdf = _import_pymupdf()
     if not path.exists():
         raise ValidationAppError("PDF dosyası bulunamadı.")
@@ -234,15 +283,17 @@ def extract_pdf(path: Path, settings: Settings) -> PdfExtraction:
         for index in range(page_count):
             page = document.load_page(index)
             raw = _raw_text(page)
-            tables = _table_markdowns(page)
+            # ``find_tables`` pahalıdır: yalnızca tablo barındırabilecek sayfalarda çağrılır.
+            tables = _table_markdowns(page) if _may_have_tables(page, raw) else []
             if tables:
                 raw = _merge_tables(raw, tables)
                 table_total += len(tables)
 
             text = text_service.normalize_page_text(raw)
             ocr_used = False
+            stripped = text.strip()
             needs_ocr = settings.ocr_enabled and (
-                len(text.strip()) < settings.ocr_min_page_chars
+                len(stripped) < settings.ocr_min_page_chars
                 or text_service.looks_garbled(text)
             )
             if needs_ocr and ocr_attempts < ocr_limit:
@@ -261,6 +312,13 @@ def extract_pdf(path: Path, settings: Settings) -> PdfExtraction:
                     table_count=len(tables),
                 )
             )
+            # Sayfa nesnesini serbest bırak: büyük belgelerde bellek şişmesini önler.
+            page = None
+            if on_page is not None:
+                try:
+                    on_page(index + 1, page_count)
+                except Exception:  # pragma: no cover - geri çağırma hatası akışı kesmez
+                    logger.debug("Sayfa ilerleme geri çağrısı hata verdi", exc_info=True)
 
     if not any(page.text.strip() for page in pages):
         warnings.append(

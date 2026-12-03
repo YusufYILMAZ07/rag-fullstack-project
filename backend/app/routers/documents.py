@@ -195,7 +195,8 @@ async def upload_documents(
             upload, limit_bytes=limit_bytes, limit_mb=settings.pdf_max_mb
         )
         ingest.validate_upload(file_name, data)
-        digest = await asyncio.to_thread(hashlib.sha256(data).hexdigest)
+        # Hash hesaplama CPU işidir; olay döngüsünü bloklamamak için thread'e taşınır.
+        digest = (await asyncio.to_thread(hashlib.sha256, data)).hexdigest()
         if digest in seen_hashes:
             raise ConflictError(
                 f"'{file_name}' aynı istekte birden fazla kez gönderildi.",
@@ -222,8 +223,12 @@ async def upload_documents(
         await session.commit()
         await session.refresh(document)
         # İndeksleme başlamadan önce yol belli olsun; silme ucu dosyayı bulabilsin.
-        document.stored_path = str(upload_dir / f"{document.id}.pdf")
+        stored_path = upload_dir / f"{document.id}.pdf"
+        document.stored_path = str(stored_path)
         await session.commit()
+        # Baytlar yanıt dönmeden diske yazılır: arka plan görevi bu dosyayı
+        # yeniden yazmaz ve silme ucu her zaman PDF'i bulur.
+        await ingest.store_upload(stored_path, data)
         accepted.append(DocumentRead.model_validate(document))
         background_tasks.add_task(run_ingest, document.id, course_id, file_name, data, hub)
 
