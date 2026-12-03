@@ -19,7 +19,7 @@ from ..core.config import Settings
 from ..core.errors import UpstreamError
 from ..core.utils import extract_json_object
 from ..rag.prompts import build_study_messages
-from .llm_service import OllamaLlm
+from .llm_router import LlmRouter
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +118,7 @@ def _distribute(total: int, buckets: int) -> list[int]:
 class StudyService:
     """Not metninden flashcard ve quiz üretir (DB kaydı router'da)."""
 
-    def __init__(self, settings: Settings, llm: OllamaLlm) -> None:
+    def __init__(self, settings: Settings, llm: LlmRouter) -> None:
         self._settings = settings
         self._llm = llm
 

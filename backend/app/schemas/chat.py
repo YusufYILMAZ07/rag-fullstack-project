@@ -50,6 +50,11 @@ class AskResponse(ApiModel):
     retrieved_chunks: int = 0
     latency_ms: int = 0
     grounded: bool = True
+    #: ``cloud`` (Gemini/Groq/uyumlu API) veya ``offline`` (Ollama).
+    engine: str = ""
+    provider: str = ""
+    fallback_used: bool = False
+    fallback_reason: str = ""
 
 
 class ChatMessageRead(ApiModel):

@@ -27,7 +27,7 @@ from ..rag.prompts import (
     build_reduce_messages,
 )
 from ..rag.vector_store import VectorRecord, VectorStore
-from .llm_service import OllamaLlm
+from .llm_router import LlmRouter, current_route
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +99,11 @@ class GeneratedNote:
     source_pages: dict[str, list[int]] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     document_ids: list[str] = field(default_factory=list)
+    #: Notu üreten arka uç (``cloud`` / ``offline``) ve olası yedek nedeni.
+    engine: str = ""
+    provider: str = ""
+    fallback_used: bool = False
+    fallback_reason: str = ""
 
 
 def _pack(items: Sequence[str], budget: int) -> list[list[str]]:
@@ -156,10 +161,23 @@ def _collect_sources(records: Sequence[VectorRecord]) -> dict[str, list[int]]:
 class NoteService:
     """Ders notu üretim hattı (DB kaydı router'da yapılır)."""
 
-    def __init__(self, settings: Settings, vector_store: VectorStore, llm: OllamaLlm) -> None:
+    def __init__(self, settings: Settings, vector_store: VectorStore, llm: LlmRouter) -> None:
         self._settings = settings
         self._vector_store = vector_store
         self._llm = llm
+
+    @property
+    def _single_pass_budget(self) -> int:
+        """Tek geçişte işlenecek karakter bütçesi.
+
+        Bulut modeli geniş bağlam sunduğu için uzun PDF'ler map-reduce yerine tek
+        çağrıda özetlenebilir; bu, not üretimini belirgin biçimde hızlandırır.
+        Yerel modelde bellek güvenliği için daha küçük bütçe korunur.
+        """
+        settings = self._settings
+        if settings.llm_mode != "offline" and settings.cloud_enabled:
+            return max(settings.note_single_pass_chars, settings.cloud_note_single_pass_chars)
+        return settings.note_single_pass_chars
 
     async def generate(
         self,
@@ -202,7 +220,7 @@ class NoteService:
             progress=0.05,
         )
 
-        if len(units) == 1 and total_chars <= settings.note_single_pass_chars:
+        if len(units) == 1 and total_chars <= self._single_pass_budget:
             source = units[0].render()
             await self._progress(
                 on_progress, stage="final", message="Not yazılıyor", progress=0.6
@@ -253,15 +271,20 @@ class NoteService:
             }
         )
 
+        route = current_route()
         return GeneratedNote(
             markdown=final_markdown,
             title=resolved_title,
             unit_count=len(units),
             duration_ms=int((time.perf_counter() - started) * 1000),
-            model=self._llm.model,
+            model=route.model if route is not None else self._llm.model,
             source_pages=sources,
             warnings=warnings,
             document_ids=document_ids_used,
+            engine=route.engine if route is not None else "",
+            provider=route.provider if route is not None else "",
+            fallback_used=route.fallback_used if route is not None else False,
+            fallback_reason=route.fallback_reason if route is not None else "",
         )
 
     # ----------------------------------------------------------------- internal

@@ -37,6 +37,7 @@ from ..deps import get_export_service, get_note_service
 from ..schemas.common import Message
 from ..schemas.note import NoteGenerateRequest, NoteRead, NoteSummary
 from ..services.export_service import ExportService
+from ..services.llm_router import reset_route
 from ..services.note_service import GeneratedNote, NoteService
 
 logger = logging.getLogger(__name__)
@@ -129,6 +130,10 @@ def _done_payload(
         "title": generated.title,
         "char_count": len(generated.markdown),
         "model": generated.model,
+        "engine": generated.engine,
+        "provider": generated.provider,
+        "fallback_used": generated.fallback_used,
+        "fallback_reason": generated.fallback_reason,
         "map_unit_count": generated.unit_count,
         "duration_ms": generated.duration_ms,
         "warnings": list(generated.warnings),
@@ -151,6 +156,7 @@ async def create_note(
 ) -> NoteRead:
     """Map-Reduce hattıyla not üretir; ``save=true`` ise SQLite'a kaydeder."""
     course = await _get_course(session, payload.course_id)
+    reset_route()
     generated = await notes.generate(
         course_id=course.id,
         course_name=course.name,
@@ -208,6 +214,7 @@ async def stream_note(
 
     async def produce() -> None:
         try:
+            reset_route()
             generated = await notes.generate(
                 course_id=course.id,
                 course_name=course.name,

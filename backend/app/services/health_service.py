@@ -24,7 +24,7 @@ from ..rag.embeddings import OllamaEmbedder
 from ..rag.vector_store import VectorStore
 from ..schemas.health import ComponentHealth, HealthReport, ModelHealth
 from ..services import ocr_service
-from ..services.llm_service import OllamaLlm
+from ..services.llm_router import LlmRouter
 from ..services.ollama import list_models, resolve_model
 
 
@@ -78,7 +78,7 @@ async def build_health_report(
     *,
     settings: Settings | None = None,
     vector_store: VectorStore | None = None,
-    llm: OllamaLlm | None = None,
+    llm: LlmRouter | None = None,
     embedder: OllamaEmbedder | None = None,
 ) -> HealthReport:
     """Tüm bileşenleri sırayla yoklar ve tek bir rapor döndürür."""
@@ -116,14 +116,7 @@ async def build_health_report(
             )
         )
 
-    components.append(
-        _model_component(
-            name="llm",
-            model=settings.llm_model,
-            installed=installed,
-            extra={"num_ctx": settings.llm_num_ctx},
-        )
-    )
+    components.append(_llm_component(settings, installed))
     components.append(
         _model_component(
             name="embedding",
@@ -173,16 +166,53 @@ async def build_health_report(
         status=status,
         app=settings.app_name,
         version=settings.app_version,
-        offline_only=True,
+        offline_only=settings.offline_only,
         checked_at=utcnow(),
         models=ModelHealth(
-            llm=settings.llm_model,
+            llm=settings.cloud_model_name
+            if settings.llm_mode != "offline" and settings.cloud_enabled
+            else settings.llm_model,
             embedding=settings.embedding_model,
             embedding_dim=settings.embedding_dim,
             num_ctx=settings.llm_num_ctx,
         ),
         components=components,
         settings=settings.summary(),
+    )
+
+
+def _llm_component(settings: Settings, installed: list[str]) -> ComponentHealth:
+    """LLM bileşeni: bulut etkinse sağlayıcıyı, değilse yerel modeli raporlar."""
+    if settings.llm_mode != "offline" and settings.cloud_enabled:
+        return ComponentHealth(
+            name="llm",
+            state=ComponentState.OK,
+            detail=f"Bulut: {settings.cloud_provider}/{settings.cloud_model_name}",
+            extra={
+                "engine": "cloud",
+                "provider": settings.cloud_provider,
+                "model": settings.cloud_model_name,
+                "auto_fallback": settings.llm_mode == "auto",
+                "offline_model": settings.llm_model,
+            },
+        )
+    if settings.llm_mode == "cloud":
+        return ComponentHealth(
+            name="llm",
+            state=ComponentState.DEGRADED,
+            detail="Bulut modu seçili ancak yapılandırma eksik (mod/anahtar).",
+            extra={
+                "engine": "cloud",
+                "provider": settings.cloud_provider,
+                "hint": "Ayarlar panelinden sağlayıcı + API anahtarı girin "
+                "veya modu 'offline' yapın.",
+            },
+        )
+    return _model_component(
+        name="llm",
+        model=settings.llm_model,
+        installed=installed,
+        extra={"num_ctx": settings.llm_num_ctx, "engine": "offline"},
     )
 
 

@@ -16,7 +16,7 @@ from .rag.retriever import HybridRetriever
 from .rag.vector_store import VectorStore
 from .services.export_service import ExportService
 from .services.ingest_service import IngestService
-from .services.llm_service import OllamaLlm
+from .services.llm_router import LlmRouter
 from .services.note_service import NoteService
 from .services.progress_hub import ProgressHub
 from .services.study_service import StudyService
@@ -33,8 +33,9 @@ def get_embedder() -> OllamaEmbedder:
 
 
 @lru_cache(maxsize=1)
-def get_llm() -> OllamaLlm:
-    return OllamaLlm(get_settings())
+def get_llm() -> LlmRouter:
+    """Hibrit yönlendirici: bulut varsa bulut, hata/çevrimdışı durumda Ollama."""
+    return LlmRouter(get_settings())
 
 
 @lru_cache(maxsize=1)
@@ -104,7 +105,13 @@ def reset_services() -> None:
 
 
 async def shutdown_services() -> None:
-    """Kapanışta açık kaynakları bırakır."""
+    """Kapanışta açık kaynakları bırakır.
+
+    ``LlmRouter`` bulut (httpx) ve yerel istemcileri birlikte kapatır; oluşturulmadıysa
+    hiç çağrılmaz, böylece kapanış gereksiz bağlantı açmaz.
+    """
     if get_vector_store.cache_info().currsize:
         await get_vector_store().aclose()
+    if get_llm.cache_info().currsize:
+        await get_llm().aclose()
     reset_services()

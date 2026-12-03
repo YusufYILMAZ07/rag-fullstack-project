@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,6 +20,24 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # .../backend/app/core/config.py -> backend/  ve  proje kökü
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 PROJECT_DIR = BACKEND_DIR.parent
+
+#: Desteklenen bulut sağlayıcıları. ``custom`` OpenAI uyumlu herhangi bir uç demektir
+#: (OpenRouter, Together, yerel vLLM/LM Studio proxy'si ...).
+CLOUD_PROVIDERS: frozenset[str] = frozenset({"gemini", "groq", "openai", "custom"})
+
+#: Sağlayıcı başına varsayılan model (``APP_CLOUD_MODEL`` ile geçersiz kılınır).
+CLOUD_DEFAULT_MODELS: dict[str, str] = {
+    "gemini": "gemini-2.5-flash",
+    "groq": "llama-3.3-70b-versatile",
+    "openai": "gpt-4o-mini",
+}
+
+#: Sağlayıcı başına varsayılan taban adres (``APP_CLOUD_BASE_URL`` ile değiştirilir).
+CLOUD_DEFAULT_BASE_URLS: dict[str, str] = {
+    "gemini": "https://generativelanguage.googleapis.com/v1beta",
+    "groq": "https://api.groq.com/openai/v1",
+    "openai": "https://api.openai.com/v1",
+}
 
 
 class Settings(BaseSettings):
@@ -54,6 +73,22 @@ class Settings(BaseSettings):
     #: 8 GB cihazda bellek baskısını önlemek için model kısa süre bellekte tutulur.
     llm_keep_alive: str = "2m"
     llm_preload_on_start: bool = False
+
+    # ------------------------------------------------- hibrit LLM (bulut/offline)
+    #: ``auto``  → bulut yapılandırılmışsa bulut, hata/limit durumunda offline
+    #: ``cloud`` → yalnızca bulut (anahtar yoksa anlaşılır hata)
+    #: ``offline`` → yalnızca Ollama (dış istek yok, %100 offline garanti)
+    llm_mode: Literal["auto", "cloud", "offline"] = "auto"
+    cloud_provider: str = "gemini"
+    #: API anahtarı hiçbir günlükte/yanıtta görünmez; yalnızca maskeli özeti döner.
+    cloud_api_key: str = ""
+    #: Boş bırakılırsa sağlayıcının varsayılan modeli kullanılır.
+    cloud_model: str = ""
+    #: OpenAI uyumlu uçlar için zorunlu; diğerlerinde varsayılan adres kullanılır.
+    cloud_base_url: str = ""
+    cloud_timeout_seconds: float = Field(default=60.0, gt=0, le=300)
+    #: Bulut tercih edilirken uzun PDF'ler tek geçişte işlenebilir (bağlam geniş).
+    cloud_note_single_pass_chars: int = Field(default=55000, ge=1000)
 
     # ------------------------------------------------------- yerel embedding
     embedding_model: str = "bge-m3"
@@ -110,6 +145,9 @@ class Settings(BaseSettings):
             raise ValueError("APP_CHUNK_OVERLAP, APP_CHUNK_SIZE değerinden küçük olmalıdır")
         if not self.api_prefix.startswith("/"):
             raise ValueError("APP_API_PREFIX '/' ile başlamalıdır")
+        normalized = self.cloud_provider.strip().lower()
+        if normalized != self.cloud_provider:
+            self.cloud_provider = normalized
         return self
 
     # ------------------------------------------------------------ türetilmiş
@@ -134,6 +172,38 @@ class Settings(BaseSettings):
         return self.data_dir / "app.db"
 
     @property
+    def llm_settings_path(self) -> Path:
+        """Çalışma zamanında kaydedilen LLM ayarları (API anahtarı git'e girmez)."""
+        return self.data_dir / "llm_settings.json"
+
+    @property
+    def cloud_enabled(self) -> bool:
+        """Bulut LLM kullanılabilir mi (mod + anahtar + sağlayıcı uygun mu)."""
+        if self.llm_mode == "offline":
+            return False
+        if self.cloud_provider not in CLOUD_PROVIDERS:
+            return False
+        if not self.cloud_api_key.strip():
+            return False
+        return self.cloud_provider != "custom" or bool(self.cloud_base_url.strip())
+
+    @property
+    def cloud_model_name(self) -> str:
+        """Sağlayıcı varsayılanını uygulayarak etkin bulut modeli."""
+        return self.cloud_model.strip() or CLOUD_DEFAULT_MODELS.get(self.cloud_provider, "")
+
+    @property
+    def cloud_url(self) -> str:
+        """Etkin bulut taban adresi (sondaki ``/`` atılır)."""
+        base = self.cloud_base_url.strip() or CLOUD_DEFAULT_BASE_URLS.get(self.cloud_provider, "")
+        return base.rstrip("/")
+
+    @property
+    def offline_only(self) -> bool:
+        """Dış ağa hiç çıkılmayacak mı (bulut devre dışı)."""
+        return not self.cloud_enabled
+
+    @property
     def sqlite_url(self) -> str:
         return f"sqlite+aiosqlite:///{self.db_path}"
 
@@ -147,6 +217,13 @@ class Settings(BaseSettings):
         for path in (self.data_dir, self.upload_dir, self.chroma_dir, self.bm25_dir):
             path.mkdir(parents=True, exist_ok=True)
 
+    def update_llm_settings(self, **changes: object) -> None:
+        """Çalışma zamanı LLM ayarlarını (doğrulanmış) bu örneğe uygular."""
+        for key, value in changes.items():
+            if not hasattr(self, key):
+                raise AttributeError(key)
+            object.__setattr__(self, key, value)
+
     def summary(self) -> dict[str, object]:
         """/health yanıtında gösterilen özet (sır içermez)."""
         return {
@@ -159,7 +236,11 @@ class Settings(BaseSettings):
             "retrieval_top_k": self.retrieval_top_k,
             "ocr_enabled": self.ocr_enabled,
             "data_dir": str(self.data_dir),
-            "offline_only": True,
+            "llm_mode": self.llm_mode,
+            "cloud_provider": self.cloud_provider,
+            "cloud_model": self.cloud_model_name if self.cloud_enabled else "",
+            "cloud_enabled": self.cloud_enabled,
+            "offline_only": self.offline_only,
         }
 
 

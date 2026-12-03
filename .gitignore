@@ -22,6 +22,8 @@ build/
 # Dikkat: yalnızca kök seviyedeki `data/`; `frontend/lib/data/` kaynak koddur.
 /data/
 /backend/data/
+# Arayüzden girilen bulut LLM anahtarı burada (0600) tutulur; asla commit edilmez.
+**/llm_settings.json
 # PDF dışa aktarma fontları (ör. DejaVuSans.ttf) offline kurulum için repoda tutulabilir.
 backend/app/assets/fonts/*.tmp
 # Eski prototipten kalan indeks/önbellek klasörleri (artık APP_DATA_DIR altında).

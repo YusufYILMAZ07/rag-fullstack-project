@@ -153,8 +153,11 @@ Wi-Fi kapalıyken uçtan uca 5 dakikalık akış (PDF → SSE → Cornell notu +
 export → kaynak atıflı soru → tuzak soru → offline flashcard/quiz → SM-2
 senkronu) ve yedek planlar: [`DEMO_CHECKLIST.md`](DEMO_CHECKLIST.md).
 
-Kurulumdan sonra **internet bağlantısı kapatılabilir**; uygulama yalnızca
-`127.0.0.1:11434` (Ollama) ve yerel disk ile konuşur (`trust_env=False`, dış istek yok).
+Kurulumdan sonra **internet bağlantısı kapatılabilir**; `APP_LLM_MODE=offline`
+(veya bulut anahtarı tanımlı değilken) uygulama yalnızca `127.0.0.1:11434`
+(Ollama) ve yerel disk ile konuşur (`trust_env=False`, dış istek yok). Hibrit
+modda bulut isteğe bağlıdır: yapılandırılmazsa hiç denenmez, hata verirse aynı
+istek otomatik olarak Ollama'ya düşer (bkz. [Hibrit LLM](#hibrit-llm-ücretsiz-bulut--otomatik-offline-fallback)).
 
 ### Model seçimi
 
@@ -166,12 +169,52 @@ Kurulumdan sonra **internet bağlantısı kapatılabilir**; uygulama yalnızca
 > 8 GB cihazda `num_ctx` değerini 4096'nın üzerine çıkarmak bellek baskısı yaratır;
 > uzun PDF'ler zaten Map-Reduce ile parça parça işlendiği için gerek yoktur.
 
+### Hibrit LLM (ücretsiz bulut + otomatik offline fallback)
+
+Sohbet, not üretimi ve quiz/flashcard çağrıları tek bir `LlmRouter` üzerinden
+gider; hangi arka ucun kullanıldığını `APP_LLM_MODE` belirler:
+
+| Mod | Davranış |
+|---|---|
+| `auto` (varsayılan) | Bulut yapılandırılmışsa (sağlayıcı + anahtar) bulut kullanılır; ağ hatası, kota (429), 5xx veya zaman aşımında **aynı istek** Ollama'ya düşer (`fallback_used=true`, `fallback_reason` dolu). Anahtar yoksa hiç bulut denenmez. |
+| `cloud` | Yalnızca bulut; anahtar yoksa istek **503** ile anlaşılır hata döner. Sessiz fallback yoktur (değerlendirme sırasında hangi modelin yanıtladığı belirsizleşmesin). |
+| `offline` | Yalnızca Ollama; dış ağa hiç çıkılmaz (`trust_env=False`). Wi-Fi kapalı jüri demosu için bunu seçin. |
+
+Anahtar ve mod **çalışma zamanında** `/api/settings/llm` üzerinden değiştirilebilir;
+sunucu yeniden başlatılmaz (tek `Settings` örneği güncellenir):
+
+```bash
+curl -X PUT http://127.0.0.1:8000/api/settings/llm \
+  -H 'Content-Type: application/json' \
+  -d '{"llm_mode":"auto","cloud_provider":"groq","cloud_api_key":"gsk_...","cloud_model":"llama-3.3-70b-versatile"}'
+curl http://127.0.0.1:8000/api/settings/llm/route    # son isteğin gerçek rotası
+curl -X POST http://127.0.0.1:8000/api/settings/llm/test  # anahtarı doğrular, model listesini döner
+```
+
+* API anahtarı **hiçbir zaman** yanıt/günlükte görünmez; yalnızca
+  `cloud_api_key_masked` (ör. `gsk_…4f2a`) döner. `cloud_api_key` boş gönderilirse
+  mevcut anahtar korunur.
+* Arayüzden girilen ayarlar `data/llm_settings.json` dosyasına atomik ve `0o600`
+  izinlerle yazılır. Açılışta `.env`/ortam değişkenleri dosyadaki değerleri ezer;
+  arayüzden yapılan `PUT` ise son sözü söyler ve ortamla sabitlenmiş alanları
+  `env_locked` listesinde raporlar. `DELETE /api/settings/llm` dosyayı silip
+  yeniden ortam değişkenleri/varsayılanlara döner.
+* Her yanıt rotayı taşır (`engine`, `provider`, `model`, `fallback_used`,
+  `fallback_reason`); SSE akışında `meta` olayı `llm_mode`+`cloud`, `done`
+  olayı ise aynı alanları içerir. Böylece "hangi model yanıtladı" sorusu
+  yanıt gövdesinden kanıtlanabilir.
+
 ### Önemli ortam değişkenleri (`.env`)
 
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|
 | `APP_DATA_DIR` | `./data` | SQLite + Chroma + BM25 + PDF'ler |
 | `APP_LLM_MODEL` | `qwen2.5:3b` | Yerel sohbet modeli |
+| `APP_LLM_MODE` | `auto` | `auto` \| `cloud` \| `offline` (bkz. hibrit LLM) |
+| `APP_CLOUD_PROVIDER` | `gemini` | `gemini` \| `groq` \| `openai` \| `custom` |
+| `APP_CLOUD_API_KEY` | — | Bulut anahtarı (maskelenir, günlüğe yazılmaz) |
+| `APP_CLOUD_MODEL` | — | Boşsa sağlayıcı varsayılanı uygulanır |
+| `APP_CLOUD_BASE_URL` | — | `custom` sağlayıcı için zorunlu OpenAI uyumlu adres |
 | `APP_EMBEDDING_MODEL` | `bge-m3` | Yerel embedding modeli |
 | `APP_OCR_ENABLED` | `true` | Taranmış sayfalarda OCR fallback |
 | `APP_OCR_MIN_PAGE_CHARS` | `60` | Bu eşiğin altındaki sayfa taranmış sayılır |
@@ -236,6 +279,9 @@ Kurulumdan sonra **internet bağlantısı kapatılabilir**; uygulama yalnızca
 | `GET` | `/api/courses/{id}/flashcards` | Dersin tüm kartları |
 | `GET` | `/api/courses/{id}/quiz?limit=` | SQLite'a kaydedilmiş quiz soruları (yeni → eski, `limit` 1–100) |
 | `POST` | `/api/flashcards/{id}/review` | `srs.review` (SM-2 kalite 0–5) |
+| `GET/PUT/DELETE` | `/api/settings/llm` | Hibrit LLM ayarları (anahtar maskeli; `PUT` anında etkin, `DELETE` `.env`'e döner) |
+| `GET` | `/api/settings/llm/route` | Son isteğin gerçek rotası (`engine`, `provider`, `model`, `fallback_used`, `fallback_reason`) |
+| `POST` | `/api/settings/llm/test` | Bulut anahtarını doğrular, erişilebilen modelleri listeler (anahtar sızdırmaz) |
 
 > PDF yükleme `202 Accepted` döner; dosya 1 MB'lık parçalarla okunur ve
 > `APP_PDF_MAX_MB` aşılırsa istek **413** ile kesilir. İndeksleme arka planda

@@ -11,6 +11,7 @@ biçimli deterministik atıf listesi döner.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Sequence
 from typing import Annotated, Any
@@ -26,11 +27,12 @@ from ..core.errors import AppError, NotFoundError
 from ..core.sse import SSE_HEADERS, with_heartbeat
 from ..core.utils import new_id
 from ..db.models import ChatMessage, Course
-from ..db.session import get_session
+from ..db.session import get_session, get_session_factory
 from ..deps import get_qa_service
 from ..rag.qa import QaAnswer, QaService
 from ..schemas.chat import AskRequest, AskResponse, ChatMessageRead, Citation
 from ..schemas.common import Message
+from ..services.llm_router import reset_route
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +113,35 @@ def _to_response(session_id: str, result: QaAnswer) -> AskResponse:
         retrieved_chunks=len(result.used_chunks),
         latency_ms=result.latency_ms,
         grounded=result.grounded,
+        engine=result.engine,
+        provider=result.provider,
+        fallback_used=result.fallback_used,
+        fallback_reason=result.fallback_reason,
     )
+
+
+_PERSIST_ATTEMPTS = 2
+
+
+async def _persist_turn(**kwargs: Any) -> None:
+    """Sohbet turunu **kendi oturumunda** yazar.
+
+    SSE sırasında istek oturumu istemci kopsa da kapanabilir; ayrı oturum
+    kullanmak yanıtın geçmişe her koşulda yazılmasını sağlar. Yazma başarısız
+    olursa akış bozulmaz, yalnızca günlüğe hata düşer (kullanıcı yanıtı görür).
+    """
+    for attempt in range(1, _PERSIST_ATTEMPTS + 1):
+        try:
+            async with get_session_factory()() as task_session:
+                await _save_turn(task_session, **kwargs)
+            return
+        except Exception:  # geçmiş kaydı akışı engellememeli
+            if attempt >= _PERSIST_ATTEMPTS:
+                logger.exception(
+                    "Sohbet turu kaydedilemedi (oturum=%s)", kwargs.get("session_id")
+                )
+                return
+            await asyncio.sleep(0.05 * attempt)
 
 
 async def _stream_response(
@@ -133,6 +163,8 @@ async def _stream_response(
         model = ""
         latency_ms = 0
         grounded = True
+        # Önceki turun rota bilgisi yeni yanıta sızmasın.
+        reset_route()
         try:
             async for item in qa.stream_answer(
                 question=payload.question,
@@ -164,8 +196,7 @@ async def _stream_response(
                             for entry in data.get("citations") or []
                         ]
                     grounded = bool(data.get("grounded", True))
-                    await _save_turn(
-                        session,
+                    await _persist_turn(
                         course_id=course.id,
                         session_id=session_id,
                         question=payload.question,
@@ -206,6 +237,7 @@ async def ask(
     history = await _load_history(
         session, session_id, get_settings().chat_history_messages
     )
+    reset_route()
     result = await qa.answer(
         question=payload.question,
         course_id=course.id,

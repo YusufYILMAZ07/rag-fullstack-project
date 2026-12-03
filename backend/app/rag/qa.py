@@ -20,7 +20,7 @@ from typing import Any
 from ..core.config import Settings
 from ..core.utils import compact_ws, truncate
 from ..schemas.chat import Citation
-from ..services.llm_service import OllamaLlm
+from ..services.llm_router import LlmRouter, current_route
 from .prompts import NO_ANSWER_TEXT, build_qa_messages, format_context
 from .retriever import HybridRetriever, RetrievedChunk
 
@@ -173,13 +173,18 @@ class QaAnswer:
     model: str = ""
     latency_ms: int = 0
     grounded: bool = True
+    #: Yanıtı üreten arka uç: ``cloud`` veya ``offline``.
+    engine: str = ""
+    provider: str = ""
+    fallback_used: bool = False
+    fallback_reason: str = ""
 
 
 class QaService:
     """Getirim + üretim hattı (Adım 2'de ``/ask`` ve SSE uçları bunu kullanır)."""
 
     def __init__(
-        self, settings: Settings, retriever: HybridRetriever, llm: OllamaLlm
+        self, settings: Settings, retriever: HybridRetriever, llm: LlmRouter
     ) -> None:
         self._settings = settings
         self._retriever = retriever
@@ -271,13 +276,18 @@ class QaService:
             self._messages(question, selected, history),
             temperature=self._settings.llm_temperature,
         )
+        route = current_route()
         return QaAnswer(
             answer=normalize_citation_markers(answer.strip(), selected),
             citations=self.build_citations(selected),
             used_chunks=selected,
-            model=self._llm.model,
+            model=route.model if route is not None else self._llm.model,
             latency_ms=_elapsed_ms(started),
             grounded=is_grounded(answer),
+            engine=route.engine if route is not None else "",
+            provider=route.provider if route is not None else "",
+            fallback_used=route.fallback_used if route is not None else False,
+            fallback_reason=route.fallback_reason if route is not None else "",
         )
 
     async def stream_answer(
@@ -299,7 +309,12 @@ class QaService:
 
         yield {
             "event": "meta",
-            "data": {"model": self._llm.model, "retrieved_chunks": len(selected)},
+            "data": {
+                "model": self._llm.model,
+                "retrieved_chunks": len(selected),
+                "llm_mode": self._settings.llm_mode,
+                "cloud": self._settings.cloud_enabled,
+            },
         }
         yield {
             "event": "citations",
@@ -349,5 +364,13 @@ class QaService:
                 "model": self._llm.model,
                 "grounded": is_grounded("".join(collected)),
                 "citations": [citation.model_dump(mode="json") for citation in citations],
+                **self._route_payload(),
             },
         }
+
+    def _route_payload(self) -> dict[str, Any]:
+        """Son çağrının arka ucunu SSE ``done`` olayına ekler."""
+        route = current_route()
+        if route is None:
+            return {"engine": "", "provider": "", "fallback_used": False, "fallback_reason": ""}
+        return route.to_dict()
