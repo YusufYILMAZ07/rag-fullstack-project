@@ -226,7 +226,6 @@ void main() {
   });
 
   test('GET /api/courses/{id}/quiz limit parametresi ile çözümlenir', () async {
-
     final client = buildClient(
       (request) async => http.Response(
         jsonEncode([

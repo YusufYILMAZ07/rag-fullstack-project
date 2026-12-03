@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../data/models.dart';
 import '../../../providers/app_providers.dart';
+import '../../common/widgets/engine_badge.dart';
 
 Future<bool?> showNoteGeneratorDialog(
   BuildContext context, {
@@ -45,6 +46,11 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
   String? _error;
   String _stageLabel = '';
   double _progress = 0;
+  String _engine = '';
+  String _engineProvider = '';
+  String _engineModel = '';
+  bool _fallbackUsed = false;
+  String _fallbackReason = '';
   StreamSubscription<NoteStreamEvent>? _subscription;
 
   @override
@@ -64,6 +70,11 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
       _error = null;
       _stageLabel = 'Hazırlanıyor…';
       _progress = 0;
+      _engine = '';
+      _engineProvider = '';
+      _engineModel = '';
+      _fallbackUsed = false;
+      _fallbackReason = '';
     });
     final request = NoteStreamRequest(
       courseId: widget.courseId,
@@ -115,6 +126,11 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
           _done = true;
           _progress = 1;
           _stageLabel = 'Tamamlandı';
+          _engine = done.engine;
+          _engineProvider = done.provider;
+          _engineModel = done.model;
+          _fallbackUsed = done.fallbackUsed;
+          _fallbackReason = done.fallbackReason;
           // Canlı akış ham model metnidir; sunucu başlık/kaynak ekleyerek
           // sonlandırdığı için kaydedilen nihai Markdown'ı göster.
           final finalMarkdown = done.note?.markdown;
@@ -217,8 +233,26 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
                         color: theme.colorScheme.primary,
                       ),
                     const SizedBox(width: 8),
-                    Text(_stageLabel, style: theme.textTheme.labelLarge),
-                    const Spacer(),
+                    // Dar pencerede uzun model/fallback etiketi taşmasın:
+                    // aşama metni ve rozet alt satıra sarılır.
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(_stageLabel, style: theme.textTheme.labelLarge),
+                          if (_engine.isNotEmpty)
+                            EngineBadge(
+                              engine: _engine,
+                              provider: _engineProvider,
+                              model: _engineModel,
+                              fallbackUsed: _fallbackUsed,
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       '${(_progress * 100).round()}%',
                       style: theme.textTheme.labelSmall,
@@ -230,6 +264,10 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
                   borderRadius: BorderRadius.circular(999),
                   child: LinearProgressIndicator(value: _progress),
                 ),
+                if (_fallbackUsed) ...[
+                  const SizedBox(height: 10),
+                  EngineFallbackNotice(reason: _fallbackReason),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 10),
                   _ErrorBox(message: _error!),

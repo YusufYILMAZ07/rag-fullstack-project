@@ -247,6 +247,49 @@ async def test_route_info_defaults_to_preferred_backend(settings) -> None:
     assert current_route() is None
 
 
+async def test_route_info_survives_request_context_reset(settings) -> None:
+    router, _, _ = _router(settings)
+
+    assert await router.chat(MESSAGES) == "bulut yanıtı"
+    reset_route()
+    assert current_route() is None
+
+    route = router.route_info()
+    assert (route.engine, route.provider, route.model) == ("cloud", "gemini", "gemini-2.5-flash")
+    assert route.fallback_used is False
+    assert router.model == "gemini-2.5-flash"
+
+
+async def test_route_info_keeps_last_fallback_after_request_context_reset(settings) -> None:
+    cloud = FakeBackend(
+        "gemini-2.5-flash", provider="gemini", error=UpstreamError("429 kota aşıldı")
+    )
+    router, _, _ = _router(settings, cloud=cloud)
+
+    assert await router.chat(MESSAGES) == "yerel yanıt"
+    reset_route()
+
+    route = router.route_info()
+    assert route.engine == "offline"
+    assert route.fallback_used is True
+    assert "kota" in route.fallback_reason
+
+
+async def test_reset_last_route_returns_to_preferred_backend(settings) -> None:
+    cloud = FakeBackend(
+        "gemini-2.5-flash", provider="gemini", error=UpstreamError("429 kota aşıldı")
+    )
+    router, _, _ = _router(settings, cloud=cloud)
+
+    assert await router.chat(MESSAGES) == "yerel yanıt"
+    assert router.route_info().fallback_used is True
+
+    router.reset_last_route()
+    route = router.route_info()
+    assert (route.engine, route.provider, route.model) == ("cloud", "gemini", "gemini-2.5-flash")
+    assert route.fallback_used is False
+
+
 async def test_preload_and_ping_follow_active_backend(settings) -> None:
     router, offline, cloud = _router(settings)
 

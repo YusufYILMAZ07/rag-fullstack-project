@@ -91,6 +91,10 @@ class ApiClient {
           await _http
               .patch(uri, headers: headers, body: encoded)
               .timeout(timeout),
+        'PUT' =>
+          await _http
+              .put(uri, headers: headers, body: encoded)
+              .timeout(timeout),
         'DELETE' => await _http.delete(uri, headers: headers).timeout(timeout),
         _ => throw ArgumentError('Desteklenmeyen HTTP metodu: $method'),
       };
@@ -148,6 +152,51 @@ class ApiClient {
       return false;
     }
   }
+
+  // -------------------------------------------------------------------------
+  // Hibrit LLM ayarları
+  // -------------------------------------------------------------------------
+
+  /// Etkin modu, bulut sağlayıcısını ve maskeli anahtarı döndürür.
+  Future<LlmSettings> getLlmSettings() async =>
+      LlmSettings.fromJson(_map(await _send('GET', '/api/settings/llm')));
+
+  /// Kısmi güncelleme; `null` bırakılan alanlar değişmez.
+  ///
+  /// [cloudApiKey] boş gönderilirse sunucu mevcut anahtarı korur.
+  Future<LlmSettings> updateLlmSettings({
+    String? llmMode,
+    String? cloudProvider,
+    String? cloudApiKey,
+    String? cloudModel,
+    String? cloudBaseUrl,
+  }) async {
+    final body = <String, Object?>{
+      'llm_mode': ?llmMode,
+      'cloud_provider': ?cloudProvider,
+      'cloud_api_key': ?cloudApiKey,
+      'cloud_model': ?cloudModel,
+      'cloud_base_url': ?cloudBaseUrl,
+    };
+    final raw = await _send('PUT', '/api/settings/llm', body: body);
+    return LlmSettings.fromJson(_map(raw));
+  }
+
+  /// Kayıtlı ayarları siler; sunucu ortam değişkenlerine/varsayılana döner.
+  Future<void> resetLlmSettings() async {
+    await _send('DELETE', '/api/settings/llm');
+  }
+
+  /// Bulut sağlayıcısının model listesini çekerek anahtar/ucu doğrular.
+  Future<LlmTestResult> testCloudLlm() async => LlmTestResult.fromJson(
+    _map(
+      await _send(
+        'POST',
+        '/api/settings/llm/test',
+        timeout: const Duration(seconds: 20),
+      ),
+    ),
+  );
 
   // -------------------------------------------------------------------------
   // Dersler

@@ -41,6 +41,55 @@ def test_health_reports_all_components(settings) -> None:
     allowed_states = {"ok", "degraded", "down", "disabled"}
     assert all(component["state"] in allowed_states for component in payload["components"])
 
+    llm_extra = next(
+        component["extra"] for component in payload["components"] if component["name"] == "llm"
+    )
+    assert llm_extra["engine"] in {"cloud", "offline"}
+    assert llm_extra["fallback_used"] is False
+
+
+def test_llm_component_reports_last_actual_route(settings) -> None:
+    """`/health`, yapılandırma yerine son çağrının motor/modelini yansıtmalı."""
+    from typing import cast
+
+    from app.services.health_service import _llm_component
+    from app.services.llm_router import LlmRouter, RouteInfo
+
+    settings.update_llm_settings(
+        llm_mode="auto",
+        cloud_provider="gemini",
+        cloud_api_key="test-key",
+        cloud_model="",
+        cloud_base_url="",
+    )
+
+    class _RouteStub:
+        def __init__(self, route: RouteInfo) -> None:
+            self._route = route
+
+        def route_info(self) -> RouteInfo:
+            return self._route
+
+    route = RouteInfo(
+        "offline",
+        "ollama",
+        settings.llm_model,
+        fallback_used=True,
+        fallback_reason="429 kota aşıldı",
+    )
+    component = _llm_component(
+        settings,
+        [settings.llm_model],
+        cast(LlmRouter, _RouteStub(route)),
+    )
+
+    assert component.extra["engine"] == "offline"
+    assert component.extra["provider"] == "ollama"
+    assert component.extra["model"] == settings.llm_model
+    assert component.extra["fallback_used"] is True
+    assert component.extra["fallback_reason"] == "429 kota aşıldı"
+    assert "Yerel yedek" in component.detail
+
 
 def test_liveness(settings) -> None:
     from app.main import create_app

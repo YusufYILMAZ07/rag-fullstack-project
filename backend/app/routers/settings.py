@@ -50,7 +50,10 @@ async def read_llm_settings() -> LlmSettingsRead:
 
 
 @router.put("/llm", response_model=LlmSettingsRead, summary="LLM ayarlarını güncelle")
-async def update_llm_settings_endpoint(payload: LlmSettingsUpdate) -> LlmSettingsRead:
+async def update_llm_settings_endpoint(
+    payload: LlmSettingsUpdate,
+    llm: Annotated[LlmRouter, Depends(get_llm)],
+) -> LlmSettingsRead:
     """Modu/sağlayıcıyı/anahtarı günceller, ``data/llm_settings.json``'a yazar.
 
     * ``cloud_api_key`` boş gönderilirse mevcut anahtar korunur.
@@ -80,6 +83,7 @@ async def update_llm_settings_endpoint(payload: LlmSettingsUpdate) -> LlmSetting
                 "LLM ayarları diske yazılamadı.",
                 details={"path": str(settings.llm_settings_path), "reason": str(exc)},
             ) from exc
+    llm.reset_last_route()
     logger.info(
         "LLM ayarları güncellendi: alanlar=%s, mod=%s, sağlayıcı=%s, anahtar=%s",
         ",".join(sorted(applied)) or "yok",
@@ -91,9 +95,12 @@ async def update_llm_settings_endpoint(payload: LlmSettingsUpdate) -> LlmSetting
 
 
 @router.delete("/llm", response_model=Message, summary="LLM ayarlarını sıfırla")
-async def delete_llm_settings() -> Message:
+async def delete_llm_settings(
+    llm: Annotated[LlmRouter, Depends(get_llm)],
+) -> Message:
     """Kayıtlı ayarları siler; değerler yeniden ortam/``.env`` kaynağından okunur."""
     reset_llm_settings(get_settings())
+    llm.reset_last_route()
     return Message(detail="LLM ayarları ortam değişkenlerine sıfırlandı.")
 
 

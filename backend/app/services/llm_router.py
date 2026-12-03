@@ -84,6 +84,9 @@ class LlmRouter:
         self._settings = settings
         self._offline = offline or OllamaLlm(settings)
         self._cloud = cloud if cloud is not None else CloudLlm(settings)
+        # Bağlam değişkeni istek bitince kaybolur; `/settings/llm/route` gibi
+        # sonraki istekler için son rotayı örnek üzerinde de sakla.
+        self._last_route: RouteInfo | None = None
 
     # ------------------------------------------------------------ properties
     @property
@@ -106,21 +109,21 @@ class LlmRouter:
     @property
     def model(self) -> str:
         """Son çağrının modeli; çağrı yoksa tercih edilen arka ucun modeli."""
-        route = current_route()
-        if route is not None:
-            return route.model
-        if self.prefer_cloud:
-            return self._cloud.model
-        return self._offline.model
+        return self.route_info().model
 
     def route_info(self) -> RouteInfo:
         """Son çağrının rotası; hiç çağrı yoksa tercihe göre varsayılan."""
-        route = current_route()
+        route = current_route() or self._last_route
         if route is not None:
             return route
         if self.prefer_cloud:
             return RouteInfo("cloud", self._cloud.provider, self._cloud.model)
         return RouteInfo("offline", "ollama", self._offline.model)
+
+    def reset_last_route(self) -> None:
+        """Kaydedilen son rotayı unut (ayar değişince eski motor rozeti kalmasın)."""
+        self._last_route = None
+        reset_route()
 
     # -------------------------------------------------------------- public API
     async def chat(
@@ -278,9 +281,9 @@ class LlmRouter:
         await self._offline.aclose()
 
     # ---------------------------------------------------------------- internal
-    @staticmethod
-    def _record(info: RouteInfo) -> None:
+    def _record(self, info: RouteInfo) -> None:
         _route.set(info)
+        self._last_route = info
 
     def _not_configured(self) -> UpstreamError:
         return UpstreamError(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,19 +22,29 @@ class DocumentTile extends ConsumerWidget {
     final progressProvider = documentProgressProvider(document.id);
 
     if (document.isProcessing) {
-      ref.listen<AsyncValue<DocumentProgress>>(
-        progressProvider,
-        (previous, next) {
-          if (next.valueOrNull?.isTerminal ?? false) {
-            ref.invalidate(documentsProvider(document.courseId));
-          }
-        },
-      );
+      ref.listen<AsyncValue<DocumentProgress>>(progressProvider, (
+        previous,
+        next,
+      ) {
+        final value = next.valueOrNull;
+        if (value == null || !value.isTerminal) {
+          return;
+        }
+        if (previous?.valueOrNull?.isTerminal ?? false) {
+          return;
+        }
+        // SSE terminal olayı yerel durumu günceller; sayfa/parça sayıları
+        // gibi sunucu alanlarını da tazele (eskiden yalnızca invalidate
+        // ediliyordu ve yeniden istek atılmıyordu).
+        unawaited(_refreshDocuments(ref));
+      });
     }
 
-    final progress = document.isProcessing
-        ? ref.watch(progressProvider).valueOrNull
+    final progressAsync = document.isProcessing
+        ? ref.watch(progressProvider)
         : null;
+    final progress = progressAsync?.valueOrNull;
+    final progressError = progressAsync?.error;
     final status = progress?.status ?? document.status;
 
     return Card(
@@ -127,19 +139,85 @@ class DocumentTile extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                progress?.stageLabel ?? 'İndeksleme sürüyor…',
-                style: theme.textTheme.labelSmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      progress?.stageLabel ?? 'İndeksleme sürüyor…',
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ),
+                  if (progress != null)
+                    Text(
+                      '${(progress.progress * 100).round()}%',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
               ),
+              if (progress != null &&
+                  progress.message.isNotEmpty &&
+                  status != DocumentStatuses.failed) ...[
+                const SizedBox(height: 2),
+                Text(
+                  progress.message,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (progressError != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer.withValues(
+                      alpha: 0.3,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.wifi_off_rounded,
+                        size: 16,
+                        color: theme.colorScheme.onErrorContainer,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          progressError is ApiException
+                              ? progressError.message
+                              : 'Canlı ilerleme alınamadı: $progressError',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          ref.invalidate(progressProvider);
+                          ref.invalidate(documentsProvider(document.courseId));
+                          unawaited(_refreshDocuments(ref));
+                        },
+                        child: const Text('Tekrar dene'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
-            // __TILE_REST__
             if (status == DocumentStatuses.failed) ...[
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.errorContainer.withValues(alpha: 0.3),
+                  color: theme.colorScheme.errorContainer.withValues(
+                    alpha: 0.3,
+                  ),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -156,6 +234,19 @@ class DocumentTile extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Terminal olaydan sonra sunucudan nihai belge meta verisini çeker.
+  ///
+  /// SSE akışı hazır olduğunda `documentsProvider`'ı yalnızca geçersiz kılmak
+  /// yeniden istek tetiklemiyordu; bu yüzden sayfa/parça sayıları eski kalıyordu.
+  Future<void> _refreshDocuments(WidgetRef ref) async {
+    final repository = ref.read(documentRepositoryProvider);
+    try {
+      await repository.refresh(document.courseId);
+    } on Object {
+      // Ağ hatasında yerel kayıt korunur; liste zaten drift'ten canlı okunur.
+    }
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {

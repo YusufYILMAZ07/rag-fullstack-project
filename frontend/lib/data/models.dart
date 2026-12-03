@@ -43,6 +43,7 @@ class HealthComponent {
     required this.name,
     required this.state,
     this.detail = '',
+    this.extra = const {},
   });
 
   factory HealthComponent.fromJson(Map<String, dynamic> json) =>
@@ -50,14 +51,20 @@ class HealthComponent {
         name: _str(json['name']),
         state: _str(json['state'], 'unknown'),
         detail: _str(json['detail']),
+        extra: _map(json['extra']),
       );
 
   final String name;
   final String state;
   final String detail;
+  final Map<String, dynamic> extra;
 
   bool get isOk => state == 'ok';
   bool get isDisabled => state == 'disabled';
+
+  String extraText(String key) => _str(extra[key]);
+
+  bool extraBool(String key) => extra[key] == true;
 }
 
 class HealthStatus {
@@ -67,6 +74,7 @@ class HealthStatus {
     required this.version,
     required this.models,
     required this.components,
+    this.settings = const {},
   });
 
   factory HealthStatus.fromJson(Map<String, dynamic> json) => HealthStatus(
@@ -78,6 +86,7 @@ class HealthStatus {
         .whereType<Map<String, dynamic>>()
         .map(HealthComponent.fromJson)
         .toList(growable: false),
+    settings: _map(json['settings']),
   );
 
   final String status;
@@ -85,11 +94,55 @@ class HealthStatus {
   final String version;
   final Map<String, dynamic> models;
   final List<HealthComponent> components;
+  final Map<String, dynamic> settings;
 
   bool get isOk => status == 'ok';
 
   String get llmModel => _str(models['llm'], 'qwen2.5:3b');
   String get embeddingModel => _str(models['embedding'], 'bge-m3');
+
+  /// `auto`, `cloud` veya `offline` (sunucunun etkin LLM modu).
+  String get llmMode => _str(settings['llm_mode'], 'auto');
+
+  String get llmModeLabel => switch (llmMode) {
+    'auto' => 'Hibrit',
+    'cloud' => 'Bulut',
+    'offline' => 'Yerel',
+    _ => llmMode,
+  };
+
+  /// Son çağrıda kullanılan motor: `cloud` / `offline`.
+  String get engine {
+    final llm = component('llm');
+    final fromComponent = llm?.extraText('engine') ?? '';
+    if (fromComponent.isNotEmpty) {
+      return fromComponent;
+    }
+    if (llmMode == 'offline') {
+      return 'offline';
+    }
+    return settings['cloud_enabled'] == true ? 'cloud' : 'offline';
+  }
+
+  /// Rozet için model: son çağrının modeli, yoksa yapılandırılmış LLM modeli.
+  String get engineModel {
+    final fromComponent = component('llm')?.extraText('model') ?? '';
+    return fromComponent.isNotEmpty ? fromComponent : llmModel;
+  }
+
+  /// Bulut sağlayıcısı (`gemini`, `groq`, `openai`, `custom`).
+  String get provider {
+    final llm = component('llm');
+    final fromComponent = llm?.extraText('provider') ?? '';
+    if (fromComponent.isNotEmpty) {
+      return fromComponent;
+    }
+    return _str(settings['cloud_provider']);
+  }
+
+  /// Son yanıt bulut yerine yerel modele düştüyse `true` (sunucu raporlar).
+  bool get autoFallback =>
+      component('llm')?.extraBool('fallback_used') ?? false;
 
   HealthComponent? component(String name) {
     for (final item in components) {
@@ -99,6 +152,109 @@ class HealthStatus {
     }
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Hibrit LLM ayarları
+// ---------------------------------------------------------------------------
+
+/// `/api/settings/llm` yanıtı. API anahtarı asla tam olarak taşınmaz.
+class LlmSettings {
+  const LlmSettings({
+    required this.llmMode,
+    required this.cloudProvider,
+    required this.cloudModel,
+    this.cloudModelOverride = '',
+    this.cloudBaseUrl = '',
+    this.cloudConfigured = false,
+    this.cloudKeySet = false,
+    this.cloudApiKeyMasked = '',
+    this.cloudTimeoutSeconds = 60,
+    this.offlineModel = '',
+    this.availableProviders = const [],
+    this.defaultModels = const {},
+    this.envLocked = const [],
+    this.settingsFile = '',
+  });
+
+  factory LlmSettings.fromJson(Map<String, dynamic> json) => LlmSettings(
+    llmMode: _str(json['llm_mode'], 'auto'),
+    cloudProvider: _str(json['cloud_provider']),
+    cloudModel: _str(json['cloud_model']),
+    cloudModelOverride: _str(json['cloud_model_override']),
+    cloudBaseUrl: _str(json['cloud_base_url']),
+    cloudConfigured: json['cloud_configured'] == true,
+    cloudKeySet: json['cloud_key_set'] == true,
+    cloudApiKeyMasked: _str(json['cloud_api_key_masked']),
+    cloudTimeoutSeconds: _double(json['cloud_timeout_seconds'], 60),
+    offlineModel: _str(json['offline_model']),
+    availableProviders: _list(
+      json['available_providers'],
+    ).map((item) => _str(item)).where((item) => item.isNotEmpty).toList(),
+    defaultModels: _map(
+      json['default_models'],
+    ).map((key, value) => MapEntry(key, _str(value))),
+    envLocked: _list(
+      json['env_locked'],
+    ).map((item) => _str(item)).where((item) => item.isNotEmpty).toList(),
+    settingsFile: _str(json['settings_file']),
+  );
+
+  final String llmMode;
+  final String cloudProvider;
+  final String cloudModel;
+  final String cloudModelOverride;
+  final String cloudBaseUrl;
+  final bool cloudConfigured;
+  final bool cloudKeySet;
+  final String cloudApiKeyMasked;
+  final double cloudTimeoutSeconds;
+  final String offlineModel;
+  final List<String> availableProviders;
+  final Map<String, String> defaultModels;
+  final List<String> envLocked;
+  final String settingsFile;
+
+  bool get isHybrid => llmMode == 'auto';
+
+  String get modeLabel => switch (llmMode) {
+    'auto' => 'Hibrit',
+    'cloud' => 'Bulut',
+    'offline' => 'Yerel',
+    _ => llmMode,
+  };
+
+  String defaultModelFor(String provider) => defaultModels[provider] ?? '';
+
+  bool isEnvLocked(String field) => envLocked.contains(field);
+}
+
+/// `/api/settings/llm/test` yanıtı (anahtar sızdırmaz).
+class LlmTestResult {
+  const LlmTestResult({
+    required this.ok,
+    this.provider = '',
+    this.model = '',
+    this.mode = 'auto',
+    this.detail = '',
+    this.models = const [],
+  });
+
+  factory LlmTestResult.fromJson(Map<String, dynamic> json) => LlmTestResult(
+    ok: json['ok'] == true,
+    provider: _str(json['provider']),
+    model: _str(json['model']),
+    mode: _str(json['mode'], 'auto'),
+    detail: _str(json['detail']),
+    models: _list(json['models']).map((item) => _str(item)).toList(),
+  );
+
+  final bool ok;
+  final String provider;
+  final String model;
+  final String mode;
+  final String detail;
+  final List<String> models;
 }
 
 // ---------------------------------------------------------------------------
@@ -403,9 +559,8 @@ class Citation {
   final double score;
 
   /// `[DosyaAdı.pdf, s. 12]`
-  String get label => pageNumber > 0
-      ? '[$fileName, s. $pageNumber]'
-      : '[$fileName]';
+  String get label =>
+      pageNumber > 0 ? '[$fileName, s. $pageNumber]' : '[$fileName]';
 
   static List<Citation> listFrom(Object? raw) => _list(raw)
       .whereType<Map<String, dynamic>>()
@@ -695,6 +850,10 @@ class NoteDoneEvent extends NoteStreamEvent {
     required this.model,
     this.note,
     this.warnings = const [],
+    this.engine = '',
+    this.provider = '',
+    this.fallbackUsed = false,
+    this.fallbackReason = '',
   });
 
   factory NoteDoneEvent.fromJson(Map<String, dynamic> json) {
@@ -705,6 +864,10 @@ class NoteDoneEvent extends NoteStreamEvent {
       model: _str(json['model']),
       note: rawNote is Map<String, dynamic> ? Note.fromJson(rawNote) : null,
       warnings: _list(json['warnings']).map((item) => _str(item)).toList(),
+      engine: _str(json['engine']),
+      provider: _str(json['provider']),
+      fallbackUsed: json['fallback_used'] == true,
+      fallbackReason: _str(json['fallback_reason']),
     );
   }
 
@@ -713,6 +876,12 @@ class NoteDoneEvent extends NoteStreamEvent {
   final String model;
   final Note? note;
   final List<String> warnings;
+
+  /// Son çağrının arka ucu: `cloud` / `offline`.
+  final String engine;
+  final String provider;
+  final bool fallbackUsed;
+  final String fallbackReason;
 }
 
 class NoteErrorEvent extends NoteStreamEvent {
@@ -730,17 +899,36 @@ class ChatMetaEvent extends ChatStreamEvent {
     required this.model,
     this.sessionId,
     this.retrievedChunks = 0,
+    this.llmMode = '',
+    this.cloudEnabled = false,
   });
 
   factory ChatMetaEvent.fromJson(Map<String, dynamic> json) => ChatMetaEvent(
     model: _str(json['model']),
     sessionId: json['session_id']?.toString(),
     retrievedChunks: _int(json['retrieved_chunks']),
+    llmMode: _str(json['llm_mode']),
+    cloudEnabled: json['cloud'] == true,
   );
 
   final String model;
   final String? sessionId;
   final int retrievedChunks;
+
+  /// `auto` / `cloud` / `offline` (akış başında sunucunun etkin modu).
+  final String llmMode;
+  final bool cloudEnabled;
+
+  /// Akış başında gösterilebilecek motor etiketi.
+  String get engine {
+    if (llmMode == 'offline') {
+      return 'offline';
+    }
+    if (cloudEnabled) {
+      return 'cloud';
+    }
+    return 'offline';
+  }
 }
 
 class ChatCitationsEvent extends ChatStreamEvent {
@@ -765,6 +953,10 @@ class ChatDoneEvent extends ChatStreamEvent {
     this.grounded = true,
     this.citations = const [],
     this.model = '',
+    this.engine = '',
+    this.provider = '',
+    this.fallbackUsed = false,
+    this.fallbackReason = '',
   });
 
   factory ChatDoneEvent.fromJson(Map<String, dynamic> json) => ChatDoneEvent(
@@ -773,6 +965,10 @@ class ChatDoneEvent extends ChatStreamEvent {
     grounded: json['grounded'] != false,
     citations: Citation.listFrom(json['citations']),
     model: _str(json['model']),
+    engine: _str(json['engine']),
+    provider: _str(json['provider']),
+    fallbackUsed: json['fallback_used'] == true,
+    fallbackReason: _str(json['fallback_reason']),
   );
 
   final String sessionId;
@@ -780,6 +976,12 @@ class ChatDoneEvent extends ChatStreamEvent {
   final bool grounded;
   final List<Citation> citations;
   final String model;
+
+  /// Son yanıtı üreten arka uç: `cloud` / `offline`.
+  final String engine;
+  final String provider;
+  final bool fallbackUsed;
+  final String fallbackReason;
 }
 
 class ChatErrorEvent extends ChatStreamEvent {

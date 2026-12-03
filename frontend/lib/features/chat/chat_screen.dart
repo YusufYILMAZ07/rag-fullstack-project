@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_exception.dart';
@@ -12,6 +12,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/sync_controller.dart';
 import '../common/widgets/confirm_dialog.dart';
 import '../common/widgets/empty_state.dart';
+import '../common/widgets/engine_badge.dart';
 
 /// Kaynak atıflı RAG sohbeti: canlı SSE yanıtı + offline geçmiş.
 class ChatScreen extends ConsumerStatefulWidget {
@@ -32,6 +33,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final ValueNotifier<String> _draft = ValueNotifier<String>('');
   List<Citation> _citations = const [];
   String? _error;
+
+  /// Canlı motor rozeti: `meta` gelince mod, `done` gelince kesin arka uç.
+  String _engine = '';
+  String _engineProvider = '';
+  String _engineModel = '';
+  bool _fallbackUsed = false;
+  String _fallbackReason = '';
 
   @override
   void dispose() {
@@ -61,6 +69,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _streaming = true;
       _citations = const [];
       _error = null;
+      _engine = '';
+      _engineProvider = '';
+      _engineModel = '';
+      _fallbackUsed = false;
+      _fallbackReason = '';
     });
     _scrollToBottom(force: true);
 
@@ -79,6 +92,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             switch (event) {
               case final ChatMetaEvent meta:
                 _sessionId = meta.sessionId ?? _sessionId;
+                setState(() {
+                  _engine = meta.engine;
+                  _engineModel = meta.model;
+                });
               case final ChatCitationsEvent citations:
                 setState(() => _citations = citations.citations);
               case final ChatTokenEvent token:
@@ -88,9 +105,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 if (done.sessionId.isNotEmpty) {
                   _sessionId = done.sessionId;
                 }
-                if (done.citations.isNotEmpty) {
-                  setState(() => _citations = done.citations);
-                }
+                setState(() {
+                  if (done.citations.isNotEmpty) {
+                    _citations = done.citations;
+                  }
+                  if (done.engine.isNotEmpty) {
+                    _engine = done.engine;
+                  }
+                  if (done.provider.isNotEmpty) {
+                    _engineProvider = done.provider;
+                  }
+                  if (done.model.isNotEmpty) {
+                    _engineModel = done.model;
+                  }
+                  _fallbackUsed = done.fallbackUsed;
+                  _fallbackReason = done.fallbackReason;
+                });
               case final ChatErrorEvent error:
                 setState(() {
                   _error = error.message;
@@ -256,29 +286,60 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.forum_outlined,
-                size: 18,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: 8),
-              Text('Sohbet Geçmişi', style: theme.textTheme.titleMedium),
-              const SizedBox(width: 10),
-              Text('${turns.length} mesaj', style: theme.textTheme.bodySmall),
-              const Spacer(),
-              if (!online)
-                Text(
-                  'çevrimdışı',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.error,
+              Row(
+                children: [
+                  Icon(
+                    Icons.forum_outlined,
+                    size: 18,
+                    color: theme.colorScheme.primary,
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Sohbet Geçmişi',
+                      style: theme.textTheme.titleMedium,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: turns.isEmpty
+                        ? null
+                        : () => _clearHistory(course),
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                    label: const Text('Geçmişi temizle'),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 26, bottom: 4),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${turns.length} mesaj',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    if (_engine.isNotEmpty)
+                      EngineBadge(
+                        engine: _engine,
+                        provider: _engineProvider,
+                        model: _engineModel,
+                        fallbackUsed: _fallbackUsed,
+                      ),
+                    if (!online)
+                      Text(
+                        'çevrimdışı',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                  ],
                 ),
-              TextButton.icon(
-                onPressed: turns.isEmpty ? null : () => _clearHistory(course),
-                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                label: const Text('Geçmişi temizle'),
               ),
             ],
           ),
@@ -302,12 +363,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       return _StreamingBubble(
                         draft: _draft,
                         citations: _citations,
+                        engine: _engine,
+                        provider: _engineProvider,
+                        model: _engineModel,
                       );
                     }
                     return _MessageBubble(turn: turns[index]);
                   },
                 ),
         ),
+        if (_fallbackUsed && _streaming == false)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: EngineFallbackNotice(reason: _fallbackReason, compact: true),
+          ),
         if (_error != null)
           Container(
             width: double.infinity,
@@ -459,12 +528,21 @@ class _MessageBubble extends StatelessWidget {
 }
 
 class _StreamingBubble extends StatelessWidget {
-  const _StreamingBubble({required this.draft, required this.citations});
+  const _StreamingBubble({
+    required this.draft,
+    required this.citations,
+    this.engine = '',
+    this.provider = '',
+    this.model = '',
+  });
 
   /// Yalnızca bu `ValueListenable` dinlenir: her token'da tüm sohbet listesi
   /// değil, sadece aktif yanıt balonu yeniden çizilir.
   final ValueListenable<String> draft;
   final List<Citation> citations;
+  final String engine;
+  final String provider;
+  final String model;
 
   @override
   Widget build(BuildContext context) {
@@ -488,21 +566,31 @@ class _StreamingBubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Icon(
-                  Icons.auto_awesome,
-                  size: 14,
-                  color: theme.colorScheme.primary,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome,
+                      size: 14,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Asistan',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  'Asistan',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
+                if (engine.isNotEmpty)
+                  EngineBadge(engine: engine, provider: provider, model: model),
               ],
             ),
             const SizedBox(height: 6),

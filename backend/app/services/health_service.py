@@ -116,7 +116,7 @@ async def build_health_report(
             )
         )
 
-    components.append(_llm_component(settings, installed))
+    components.append(_llm_component(settings, installed, llm))
     components.append(
         _model_component(
             name="embedding",
@@ -181,22 +181,12 @@ async def build_health_report(
     )
 
 
-def _llm_component(settings: Settings, installed: list[str]) -> ComponentHealth:
-    """LLM bileşeni: bulut etkinse sağlayıcıyı, değilse yerel modeli raporlar."""
-    if settings.llm_mode != "offline" and settings.cloud_enabled:
-        return ComponentHealth(
-            name="llm",
-            state=ComponentState.OK,
-            detail=f"Bulut: {settings.cloud_provider}/{settings.cloud_model_name}",
-            extra={
-                "engine": "cloud",
-                "provider": settings.cloud_provider,
-                "model": settings.cloud_model_name,
-                "auto_fallback": settings.llm_mode == "auto",
-                "offline_model": settings.llm_model,
-            },
-        )
-    if settings.llm_mode == "cloud":
+def _llm_component(
+    settings: Settings, installed: list[str], llm: LlmRouter
+) -> ComponentHealth:
+    """LLM bileşeni: son çağrının motorunu (yoksa tercihi) raporlar."""
+    route = llm.route_info()
+    if settings.llm_mode == "cloud" and not settings.cloud_enabled:
         return ComponentHealth(
             name="llm",
             state=ComponentState.DEGRADED,
@@ -204,15 +194,44 @@ def _llm_component(settings: Settings, installed: list[str]) -> ComponentHealth:
             extra={
                 "engine": "cloud",
                 "provider": settings.cloud_provider,
+                "model": settings.cloud_model_name,
+                "fallback_used": False,
+                "fallback_reason": "",
                 "hint": "Ayarlar panelinden sağlayıcı + API anahtarı girin "
                 "veya modu 'offline' yapın.",
+            },
+        )
+    if settings.llm_mode != "offline" and settings.cloud_enabled:
+        detail = (
+            f"Yerel yedek: {route.model} (bulut: {settings.cloud_provider})"
+            if route.fallback_used
+            else f"Bulut: {route.provider}/{route.model}"
+        )
+        return ComponentHealth(
+            name="llm",
+            state=ComponentState.OK,
+            detail=detail,
+            extra={
+                "engine": route.engine,
+                "provider": route.provider,
+                "model": route.model,
+                "fallback_used": route.fallback_used,
+                "fallback_reason": route.fallback_reason,
+                "offline_model": settings.llm_model,
             },
         )
     return _model_component(
         name="llm",
         model=settings.llm_model,
         installed=installed,
-        extra={"num_ctx": settings.llm_num_ctx, "engine": "offline"},
+        extra={
+            "num_ctx": settings.llm_num_ctx,
+            "engine": "offline",
+            "provider": "ollama",
+            "model": settings.llm_model,
+            "fallback_used": False,
+            "fallback_reason": "",
+        },
     )
 
 

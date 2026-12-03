@@ -1,17 +1,20 @@
-# Offline Ders Notu — Kaynak Atıflı, %100 Yerel RAG Asistanı
+# Offline Ders Notu — Kaynak Atıflı, Hibrit (Bulut + Yerel) RAG Asistanı
 
 [![CI](https://github.com/YusufYILMAZ07/rag-fullstack-project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YusufYILMAZ07/rag-fullstack-project/actions/workflows/ci.yml)
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![Flutter stable](https://img.shields.io/badge/Flutter-stable-02569B?logo=flutter&logoColor=white)
 
 > Öğrencilerin yüklediği PDF ders materyallerinden **kişiselleştirilmiş ders notu** üreten,
-> PDF içeriğiyle **kaynak atıflı soru-cevap** yapan ve **internet bağlantısı olmadan**
-> çalışan bir bitirme projesi.
+> PDF içeriğiyle **kaynak atıflı soru-cevap** yapan ve **internet bağlantısı olmadan da
+> tam çalışan** bir bitirme projesi. Ücretsiz bir bulut modeli isteğe bağlı olarak
+> devreye alınabilir; bağlantı yoksa veya bulut hata verirse sistem sessizce yerel
+> Ollama modeline düşer.
 
 **Durum:** Adım 4/4 tamamlandı — backend `/api` sözleşmesi (ders, belge, not, sohbet,
-çalışma), Flutter + `drift` tabanlı **%100 offline-first** istemci ve **RAG benchmark
-paketi** (sentetik Türkçe korpus, getirim + uçtan uca yanıt/atıf ölçümü, tez tabloları)
-hazır. Ölçüm raporu: [`docs/benchmark_report.md`](docs/benchmark_report.md).
+çalışma, **hibrit LLM ayarları**), Flutter + `drift` tabanlı **offline-first** istemci
+(uygulama içi **AI motoru ayarları** + yanıtı üreten motoru gösteren **canlı rozetler**) ve
+**RAG benchmark paketi** (sentetik Türkçe korpus, getirim + uçtan uca yanıt/atıf ölçümü, tez
+tabloları) hazır. Ölçüm raporu: [`docs/benchmark_report.md`](docs/benchmark_report.md).
 
 ---
 
@@ -36,25 +39,25 @@ ve JSON doğrulamalı flashcard/quiz üretimi.
 ## 2. Mimari
 
 ```
-┌────────────────────────────── Flutter (Adım 3) ──────────────────────────────┐
-│  macOS / mobil · SSE ile canlı yanıt · drift ile cihaz içi offline önbellek   │
-└───────────────────────────────────┬─────────────────────────────────────────┘
+┌──────────────────────────── Flutter (Adım 3) ────────────────────────────────┐
+│  macOS / mobil · SSE ile canlı yanıt · drift ile cihaz içi offline önbellek  │
+│  AI motoru ayarları (auto | cloud | offline) · yanıt başına canlı motor rozeti│
+└───────────────────────────────────┬──────────────────────────────────────────┘
                                     │ HTTP + SSE
-┌───────────────────────────────────▼─────────────────────────────────────────┐
-│                        FastAPI backend (Adım 1–2 ✅)                        │
-│  routers/  → ince HTTP katmanı (courses, documents, notes, chat, study)     │
-│  services/ → PDF+OCR, ingest, not (map-reduce), çalışma seti, dışa aktarma  │
-│  rag/      → chunking · embeddings · Chroma · BM25 · hybrid retriever · QA   │
-│  db/       → SQLite (SQLAlchemy 2 async + aiosqlite), WAL, FK cascade        │
-└───────────────┬──────────────────────────────────┬──────────────────────────┘
-                │ HTTP (localhost)                 │ yerel disk
-┌───────────────▼──────────────┐   ┌───────────────▼──────────────────────────┐
-│  Ollama (127.0.0.1:11434)    │   │  data/                                   │
-│  · qwen2.5:3b  (num_ctx 4096)│   │  · app.db (dersler, belgeler, notlar…)   │
-│  · bge-m3      (1024d)       │   │  · chroma/ (kalıcı vektörler)            │
-└──────────────────────────────┘   │  · bm25/ (sözcüksel indeks)              │
-                                   │  · uploads/<course_id>/<doc_id>.pdf      │
-                                   └──────────────────────────────────────────┘
+┌───────────────────────────────────▼──────────────────────────────────────────┐
+│                        FastAPI backend (Adım 1–2 ✅)                         │
+│  routers/  → courses · documents · notes · chat · study · settings/llm       │
+│  services/ → PDF+OCR · ingest · not (map-reduce) · çalışma · LlmRouter       │
+│  rag/      → chunking · embeddings · Chroma · BM25 · hybrid retriever · QA    │
+│  db/       → SQLite (SQLAlchemy 2 async + aiosqlite), WAL, FK cascade         │
+└──────┬───────────────────┬────────────────────────────┬─────────────────────┘
+       │ auto/cloud        │ offline                    │ yerel disk
+┌──────▼─────────────┐ ┌───▼────────────────────┐ ┌─────▼──────────────────────┐
+│ Bulut sağlayıcı    │ │ Ollama (127.0.0.1:11434│ │  data/                     │
+│ (isteğe bağlı;     │ │ · qwen2.5:3b (4096 ctx)│ │  · app.db (ders, belge…)   │
+│  hata → Ollama)    │ │ · bge-m3 (1024d)       │ │  · chroma/ · bm25/         │
+│ Gemini/Groq/OpenAI │ │                        │ │  · uploads/… · llm_settings│
+└────────────────────┘ └────────────────────────┘ └────────────────────────────┘
 ```
 
 ### Getirim akışı (soru-cevap)
@@ -100,7 +103,7 @@ offline-ders-notu/
 │   │   ├── dataset/                 # 3 sentetik PDF (15 sayfa) + 25 soruluk altın küme
 │   │   ├── results/                 # retrieval.json, e2e.json (mock koşusu)
 │   │   └── generate_report.py       # docs/benchmark_report.md + .tex (+ --charts → PNG)
-│   └── tests/                       # 20 test dosyası (SSE dahil), 190 test (~7 sn)
+│   └── tests/                       # 23 test dosyası (SSE dahil), 229 test (~12 sn)
 ├── frontend/                        # Flutter istemcisi (Adım 3 — hazır)
 │   ├── lib/
 │   │   ├── core/                    # config (API_BASE_URL + ayar), M3 tema, SSE, SM-2
@@ -357,7 +360,7 @@ sınır 50 MB'tır. 8 GB cihazda takas baskısı oluşmaz.
 | Tema | `core/theme/app_theme.dart` | Material 3 aydınlık + karanlık tema; seçim kalıcı (`ThemeMode.system` dahil) |
 | SSE | `core/network/sse_client.dart` | `event:`/`data:` satırlarını, çok satırlı veriyi, parçalı gelen UTF-8'i ve `: ping` heartbeat'ini ayrıştırır; abonelik iptalinde bağlantıyı kapatır |
 | Yerel DB | `data/local/app_database.dart` | 7 tablo: ders, belge, not, sohbet, flashcard, quiz + `PendingReviews` kuyruğu; ders sayaçları tek sorguda |
-| API | `data/remote/api_client.dart` | `/health`, `/health/live` ve tüm `/api` uçları; SSE açan akış metotları; RFC 5987 dosya adı çözümü |
+| API | `data/remote/api_client.dart` | `/health`, `/health/live`, tüm `/api` uçları ve `GET/PUT/DELETE /api/settings/llm` + `POST …/test`; SSE açan akış metotları; RFC 5987 dosya adı çözümü |
 | Depo | `data/repositories/` | Ders/belge/not/sohbet/çalışma için offline-first okuma + upsert; çevrimdışıyken Markdown'ı yerelden üretme |
 | Durum | `providers/` | Riverpod sağlayıcıları; `SyncController` 20 sn'de bir `/health/live` yoklar, çevrimiçi olunca kuyruğu boşaltır |
 
@@ -372,6 +375,43 @@ beş modül: Derslerim + sistem sağlığı, PDF belgeleri + canlı indeksleme,
 Map-Reduce notları + md/pdf dışa aktarma, atıflı RAG sohbeti, flashcard + quiz.
 Eski prototipin `/api/v1/upload-pdf`, `/api/v1/courses`, `/api/v1/study-notes`
 çağrıları tamamen kaldırıldı; istemci yalnızca yeni `/api` sözleşmesini kullanır.
+
+### AI motoru ayarları (uygulama içinden, yeniden başlatmadan)
+
+Derslerim ekranındaki **Ayarlar** diyalogu iki bölümden oluşur: sunucu adresi ve
+**AI Motoru**. İkinci bölüm `/api/settings/llm` uçlarını kullanır; kaydetme anında
+etkindir ve sayfa yenilenince sistem sağlığı kartı yeni modu gösterir.
+
+| Mod | Arayüzdeki karşılığı | Beklenen davranış |
+|---|---|---|
+| `auto` | **Hibrit (varsayılan)** | Bulut sağlayıcı + anahtar varsa önce bulut denenir; ağ hatası/kota (429)/5xx/zaman aşımında aynı istek Ollama'ya düşer ve arayüzde `fallback` rozeti + gerekçe görünür. Anahtar yoksa bulut hiç denenmez. |
+| `cloud` | **Yalnızca bulut** | Tüm üretim bulut sağlayıcısından; anahtar yoksa istek anlaşılır bir `503` hatası döndürür (sessiz fallback yok). |
+| `offline` | **Yalnızca yerel** | Tüm üretim Ollama'da; dış ağa çıkılmaz, veri cihazdan ayrılmaz. Jüri demosu için önerilen mod. |
+
+* Sağlayıcı seçenekleri (`gemini`, `groq`, `openai`, `custom`) sunucudan gelir; `custom`
+  seçilirse OpenAI uyumlu **Base URL** zorunludur.
+* **API anahtarı yalnızca yazılabilir**: alan her açılışta boş gelir, sunucu yalnızca
+  `cloud_api_key_masked` döndürür, kaydetme sırasında boş bırakılırsa mevcut anahtar korunur.
+* **Bağlantıyı test et** düğmesi formu önce kaydeder, sonra `POST /api/settings/llm/test`
+  ile sağlayıcının model listesini doğrular; hata mesajı anahtarı içermez.
+* **Sıfırla** (`DELETE`) dosyadaki ayarları silip `.env`/varsayılanlara döner.
+* Ortam değişkeniyle sabitlenmiş alanlar `env_locked` listesinde döner ve arayüzde
+  kilitli olarak işaretlenir.
+
+### Canlı motor rozetleri
+
+Her yanıtın hangi arka uçtan geldiği **kanıtlanabilir** biçimde gösterilir:
+
+| Yer | Rozet / gösterge | Kaynak |
+|---|---|---|
+| Sağlık kartı | `Bulut · groq` / `Yerel · qwen2.5:3b` + mod etiketi; son çağrı yedeğe düştüyse `fallback` | `/health` → `components[llm].extra` (`engine`, `provider`, `model`, `fallback_used`) |
+| Sohbet yanıtı | Akış sırasında `meta`, tamamlanınca `done` olayından motor + sağlayıcı + model | SSE `meta` / `done` (`engine`, `provider`, `model`, `fallback_used`) |
+| Not üretimi diyalogu | İlerleme çubuğunun yanında motor rozeti; fallback olduysa gerekçe kutusu | SSE `done` olayı |
+| Fallback bildirimi | "Bulut yanıt vermedi; yerel modele geçildi (gerekçe)" | `EngineFallbackNotice` |
+
+Rozet mantığı `features/common/widgets/engine_badge.dart` içinde tek yerde toplanmıştır;
+`fallback` durumunda uyarı rengiyle çizilir. Böylece "hangi model yanıtladı" sorusu
+ekran görüntüsüyle ve yanıt gövdesiyle aynı anda yanıtlanabilir.
 
 ```bash
 cd frontend
@@ -409,17 +449,20 @@ taşınacak, böylece iki ayrı sözleşme bakım yükü oluşmaz.
 
 | Modül | Ne yapar |
 |---|---|
-| Derslerim | `/health` özeti (Ollama, `qwen2.5:3b`, `bge-m3`, ChromaDB, OCR, online/offline), ders kartları + belge/not/tekrar sayıları, oluşturma/düzenleme/onaylı silme, tema ve sunucu adresi ayarı |
-| Belgeler | Çoklu PDF yükleme (`file_picker`), 409 SHA-256 mükerrer uyarısı, `/documents/{id}/status` SSE ile canlı ilerleme, belge silme |
-| Notlar | Cornell / sınav özeti / detaylı format + odak seçimi, `/notes/stream` SSE aşamaları ve canlı Markdown önizlemesi, offline okuma, md/pdf dışa aktarma |
-| Sohbet | `/chat/ask/stream` ile kelime kelime yanıt, genişletilebilir atıf kartları (`[Dosya.pdf, s. X]` + alıntı), yerel geçmiş ve temizleme |
+| Derslerim | `/health` özeti (Ollama, `qwen2.5:3b`, `bge-m3`, ChromaDB, OCR, online/offline, **etkin motor rozeti**), ders kartları + belge/not/tekrar sayıları, oluşturma/düzenleme/onaylı silme, tema, sunucu adresi ve **AI motoru ayarları** |
+| Belgeler | Çoklu PDF yükleme (`file_picker`), 409 SHA-256 mükerrer uyarısı, `/documents/{id}/status` SSE ile canlı ilerleme (yüzde + aşama + sunucu mesajı), terminal olayda sunucu verisini yeniden çekme, hata + **Tekrar dene**, belge silme |
+| Notlar | Cornell / sınav özeti / detaylı format + odak seçimi, `/notes/stream` SSE aşamaları ve canlı Markdown önizlemesi, motor rozeti + fallback bildirimi, offline okuma, md/pdf dışa aktarma |
+| Sohbet | `/chat/ask/stream` ile kelime kelime yanıt, genişletilebilir atıf kartları (`[Dosya.pdf, s. X]` + alıntı), yanıtı üreten motoru gösteren canlı rozet, yerel geçmiş ve temizleme |
 | Çalışma | `/study/generate` + `GET /courses/{id}/quiz`, dönen flashcard + 4 SM-2 puanı, 4 şıklı quiz, anında vurgu/açıklama ve skor özeti |
 
 `drift` şeması 7 tablo + `PendingReviews` kuyruğu içerir; çevrimdışı çözülen
 puanlar bağlantı gelince otomatik gönderilir. SSE istemcisi `event:`/`data:`
 çerçevesini, `: ping` heartbeat'ini ve parçalı UTF-8'i yönetir. Testler:
 `sse_client_test.dart` (ayrıştırma/iptal/hata), `offline_sync_test.dart`
-(bellek içi drift + kuyruk senkronu), `api_client_test.dart` (mock HTTP).
+(bellek içi drift + kuyruk senkronu), `api_client_test.dart` (mock HTTP),
+`llm_settings_test.dart` (ayar/model ayrıştırma, anahtar sızdırmama, `POST /test`),
+`engine_badge_test.dart` (motor/fallback rozetleri) ve `document_tile_test.dart`
+(canlı ilerleme, terminal olayda tek yenileme, hata + tekrar dene).
 
 **Adım 4 (tamamlandı).** `backend/benchmarks/` altında **tamamen çevrimdışı** ve
 deterministik ölçüm paketi:
@@ -441,7 +484,7 @@ başarım iddiası için `--live` koşusu gerekir.
 
 ## 9. Test ve ölçüm planı
 
-**Otomatik testler (backend 190 + Flutter 35 = 225 test).**
+**Otomatik testler (backend 229 + Flutter 57 = 286 test).**
 
 GitHub Actions hattı `.github/workflows/ci.yml` içinde tanımlıdır ve `main` dalına
 her `push` ile her `pull_request` üzerinde **iki paralel iş** koşar; adımlar aşağıdaki
@@ -456,7 +499,7 @@ Durum rozeti bu dosyanın en üstünde; ayrıntılı günlükler **Actions → C
 
 ```bash
 cd backend
-.venv/bin/python -m pytest -q -k "not smoke"            # 190 birim + API testi (~7 sn)
+.venv/bin/python -m pytest -q -k "not smoke"            # 229 birim + API testi (~12 sn)
 .venv/bin/ruff check app tests scripts benchmarks        # lint kapısı
 .venv/bin/python scripts/smoke_offline.py                # PDF → Chroma → getirim → export
 APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + yerel LLM
@@ -469,7 +512,7 @@ APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + y
 cd ../frontend
 flutter pub get
 flutter analyze                                          # No issues found!
-flutter test                                             # 35 test: SSE, offline kuyruk, API istemcisi
+flutter test                                             # 57 test: SSE, offline kuyruk, API, LLM ayarları, rozetler, belge ilerlemesi
 ```
 
 Kapsam: metin normalizasyonu, sayfa bazlı parçalama, Türkçe BM25 kök/stopword davranışı,
@@ -489,6 +532,12 @@ bellek içi `drift` ile çevrimdışı not okuma + `PendingReviews` kuyruğunun
 mock HTTP istemcisiyle tüm yeni `/api` yanıtlarının (ders, quiz, sohbet atıfları,
 sağlık, hata zarfı, RFC 5987 dışa aktarma adı) ayrıştırılması; ayrıca çevrimdışı
 açılışta kabuğun ve "Çevrimdışı Mod" çubuğunun görünmesi (`app_shell_test.dart`).
+Hibrit motor tarafında `LlmSettings`/`HealthStatus` ayrıştırma ve varsayılanları,
+`ChatMeta`/`ChatDone`/`NoteDone` olaylarının motor alanları, `GET/PUT/DELETE
+/api/settings/llm` ve `POST …/test` istek gövdeleri (anahtar yalnızca doluysa
+gönderilir, yanıtta asla ham anahtar yok), motor/fallback rozetlerinin metin ve
+renkleri ile belge kartının canlı yüzdesi, terminal olayda **tek** sunucu yenilemesi,
+mükerrer terminal olayının yutulması ve hata sonrası **Tekrar dene** akışı test edilir.
 
 **Getirim benchmark'ı (`backend/benchmarks/benchmark_retrieval.py`).** 25 soruluk, elle
 etiketlenmiş Türkçe altın küme (soru + beklenen dosya/sayfa) ve 3 sentetik ders PDF'i
@@ -531,6 +580,11 @@ kullanımı `vm_stat`/`memory_pressure` ile ayrıca izlenmelidir.
 | Flutter: "Sunucuya ulaşılamıyor" | Backend kapalı veya adres yanlış | Ayarlar → Sunucu; macOS/iOS `127.0.0.1:8000`, Android emülatörü `10.0.2.2:8000` |
 | Flutter: `Target of URI doesn't exist: app_database.g.dart` | drift kodu üretilmemiş | `dart run build_runner build --delete-conflicting-outputs` |
 | Flutter: yeni alanlar görünmüyor | Yerel önbellek eski | Üstteki yenile düğmesi veya `data/` altındaki yerel SQLite'ı temizle |
+| Bulut isteği `401/403` | Anahtar geçersiz veya süresi dolmuş | Ayarlar → **AI Motoru** → anahtarı yeniden gir → **Bağlantıyı test et** |
+| Bulut isteği `429` | Ücretsiz kota aşıldı | `auto` modda istek otomatik Ollama'ya düşer; `cloud` modda bekleyin veya modu değiştirin |
+| `cloud` modda `503` | Anahtar tanımlı değil | Anahtar girin ya da `auto`/`offline` moduna dönün (sessiz fallback yoktur) |
+| macOS'ta ağ isteği engelleniyor | Sandbox entitlement eksik | `Runner/DebugProfile.entitlements` + `Release.entitlements` içinde `com.apple.security.network.client=true`; `CODE_SIGN_ENTITLEMENTS` yolları `Runner/*.entitlements` olmalı |
+| `flutter_markdown` çözümlenemiyor | Paket `flutter_markdown_plus` çatalına taşındı | `flutter pub get`; import'lar `package:flutter_markdown_plus/flutter_markdown_plus.dart` |
 
 ## 11. Sınırlar ve varsayımlar
 
@@ -539,6 +593,10 @@ kullanımı `vm_stat`/`memory_pressure` ile ayrıca izlenmelidir.
 - Embedding'ler Ollama `/api/embed` üzerinden üretilir. Model değişirse koleksiyon
   yeniden indekslenmelidir (boyut doğrulaması bunu zorunlu kılar).
 - Tek kullanıcı/localhost varsayımı: kimlik doğrulama yok, CORS yalnızca localhost.
+- Bulut modu **isteğe bağlıdır**; seçildiğinde soru metni ve getirilen bağlam parçaları
+  sağlayıcıya gönderilir. `offline` modda dış ağa hiç çıkılmaz ve veri cihazdan ayrılmaz.
+  API anahtarı yalnızca `data/llm_settings.json` içinde `0o600` izinlerle saklanır,
+  yanıtlarda/günlüklerde maskelenir.
 - Flutter istemcisinde not üretimi, PDF indeksleme, RAG sohbeti ve çalışma seti
   üretimi **sunucu + Ollama** gerektirir; çevrimdışıyken bu işlemler kapalıdır ama
   kayıtlı notlar, sohbet geçmişi, flashcard ve quiz tamamen yerelden çalışır.

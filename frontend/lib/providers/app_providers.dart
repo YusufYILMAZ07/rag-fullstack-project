@@ -209,3 +209,8 @@ final pendingReviewsProvider = StreamProvider<int>(
 final healthProvider = FutureProvider<HealthStatus>(
   (ref) => ref.watch(apiClientProvider).health(),
 );
+
+/// Hibrit LLM ayarları (`GET /api/settings/llm`); diyalog açılınca tazelenir.
+final llmSettingsProvider = FutureProvider<LlmSettings>(
+  (ref) => ref.watch(apiClientProvider).getLlmSettings(),
+);

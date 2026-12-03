@@ -32,7 +32,7 @@ dependencies:
   file_picker: ^11.0.2
 
   # Markdown önizleme
-  flutter_markdown: ^0.7.7
+  flutter_markdown_plus: ^1.0.12
 
   # Ayarlar (sunucu adresi, tema)
   shared_preferences: ^2.5.5

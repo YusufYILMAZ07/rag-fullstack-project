@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -146,6 +146,7 @@ class _NoteDetailPageState extends ConsumerState<NoteDetailPage> {
       ),
     );
   }
+
   Future<void> _export(String format) async {
     setState(() => _exporting = true);
     final messenger = ScaffoldMessenger.of(context);

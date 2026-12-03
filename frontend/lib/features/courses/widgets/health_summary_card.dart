@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models.dart';
 import '../../../providers/app_providers.dart';
 import '../../../providers/sync_controller.dart';
+import '../../common/widgets/engine_badge.dart';
 import '../../common/widgets/status_chip.dart';
 
 /// Üstteki canlı sistem durumu: Online/Offline + Ollama + modeller +
@@ -14,8 +15,7 @@ class HealthSummaryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(syncControllerProvider);
-    final health =
-        ref.watch(healthProvider).valueOrNull ?? sync.health;
+    final health = ref.watch(healthProvider).valueOrNull ?? sync.health;
     final pending = ref.watch(pendingReviewsProvider).valueOrNull ?? 0;
     final theme = Theme.of(context);
     final serverUrl = ref.watch(
@@ -74,8 +74,18 @@ class HealthSummaryCard extends ConsumerWidget {
                       ? Icons.cloud_done_outlined
                       : Icons.cloud_off_outlined,
                 ),
+                if (health != null && health.engine.isNotEmpty)
+                  EngineBadge(
+                    engine: health.engine,
+                    provider: health.provider,
+                    model: health.engineModel,
+                    fallbackUsed: health.autoFallback,
+                  ),
                 _chip('Ollama', health?.component('ollama')),
-                _chip(health?.llmModel ?? 'qwen2.5:3b', health?.component('llm')),
+                _chip(
+                  health?.llmModel ?? 'qwen2.5:3b',
+                  health?.component('llm'),
+                ),
                 _chip(
                   health?.embeddingModel ?? 'bge-m3',
                   health?.component('embedding'),
@@ -100,6 +110,7 @@ class HealthSummaryCard extends ConsumerWidget {
             Text(
               sync.online
                   ? 'Sunucu: $serverUrl'
+                        '${health == null ? '' : ' · ${health.llmModeLabel} motor'}'
                   : 'Sunucuya ulaşılamıyor ($serverUrl). Yerel önbellek aktif; '
                         'notlar, sohbet geçmişi ve kartlar kullanılabilir.',
               style: theme.textTheme.bodySmall,
