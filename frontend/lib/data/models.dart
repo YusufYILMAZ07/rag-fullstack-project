@@ -982,6 +982,11 @@ class NoteStageEvent extends NoteStreamEvent {
     this.progress = 0,
     this.index,
     this.total,
+    this.engine = '',
+    this.provider = '',
+    this.model = '',
+    this.fallbackUsed = false,
+    this.fallbackReason = '',
   });
 
   factory NoteStageEvent.fromJson(Map<String, dynamic> json) => NoteStageEvent(
@@ -990,6 +995,11 @@ class NoteStageEvent extends NoteStreamEvent {
     progress: _double(json['progress']).clamp(0.0, 1.0),
     index: json['index'] == null ? null : _int(json['index']),
     total: json['total'] == null ? null : _int(json['total']),
+    engine: _str(json['engine']),
+    provider: _str(json['provider']),
+    model: _str(json['model']),
+    fallbackUsed: json['fallback_used'] == true,
+    fallbackReason: _str(json['fallback_reason']),
   );
 
   final String stage;
@@ -998,8 +1008,22 @@ class NoteStageEvent extends NoteStreamEvent {
   final int? index;
   final int? total;
 
+  /// Aşamanın koştuğu motor; sunucu her `stage` olayında gönderir.
+  /// Rozet böylece ilk yüzdeden itibaren gösterilebilir.
+  final String engine;
+  final String provider;
+  final String model;
+  final bool fallbackUsed;
+  final String fallbackReason;
+
+  /// Sunucunun ayrıntılı ilerleme metni varsa o, yoksa aşama adı gösterilir.
+  /// (Eskiden yalnızca `label` kullanılıyordu; "%5 · Kaynaklar taranıyor"
+  /// ekranı uzun sıkıştırma/özetleme turlarında donmuş gibi görünüyordu.)
+  String get displayLabel => message.isNotEmpty ? message : label;
+
   String get label => switch (stage) {
     'mapping' => 'Kaynaklar taranıyor',
+    'condense' => 'Uzun bölümler sıkıştırılıyor',
     'reducing' => 'Not birleştiriliyor',
     'done' => 'Tamamlandı',
     _ => stage.isEmpty ? 'Hazırlanıyor' : stage,

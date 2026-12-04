@@ -75,6 +75,13 @@ class FakeNoteService:
             for update in (
                 {"stage": "planned", "message": "1 bölüm planlandı", "progress": 0.05},
                 {
+                    "stage": "condense",
+                    "index": 1,
+                    "total": 2,
+                    "message": "Uzun bölüm 1/2 sıkıştırılıyor (parti 1/2)",
+                    "progress": 0.08,
+                },
+                {
                     "stage": "map",
                     "index": 1,
                     "total": 2,
@@ -268,6 +275,74 @@ def test_note_stream_emits_stages_tokens_and_done(notes_api, parse_sse) -> None:
     assert done["focus"] == "formulas"
     assert done["note"]["title"] == "Lineer Cebir — Ders Notu"
     assert api.client.get(f"/api/notes/{done['note']['id']}").status_code == 200
+
+
+def test_note_stream_announces_route_and_condense_stage(notes_api, parse_sse) -> None:
+    """İlk olay motor bilgisini taşır; ``condense`` aşaması düşürülmez.
+
+    Regresyon: ``_STAGE_EVENTS`` içinde ``condense`` yoktu, bu olaylar sessizce
+    atılıyor ve istemci uzun süre "%5" ekranında kalıyordu. Ayrıca motor rozeti
+    için gerekli alanlar yalnızca ``done`` olayında geliyordu.
+    """
+    api, _ = notes_api
+    course_id = _course(api)
+
+    response = api.client.post(
+        "/api/notes/stream",
+        json={"course_id": course_id},
+        headers={"accept": "text/event-stream"},
+    )
+
+    assert response.status_code == 200, response.text
+    events = parse_sse(response.text)
+
+    first_name, first = events[0]
+    assert first_name == "stage"
+    assert first["stage"] == "mapping"
+    assert first["engine"] == "offline"
+    assert first["provider"] == "ollama"
+    assert first["model"] == api.settings.llm_model
+    assert first["fallback_used"] is False
+    assert first["fallback_reason"] == ""
+
+    stages = [
+        (data["stage"], data["message"]) for name, data in events if name == "stage"
+    ]
+    assert ("mapping", "Uzun bölüm 1/2 sıkıştırılıyor (parti 1/2)") in stages
+    assert events[-1][0] == "done"
+
+
+def test_note_stream_stage_events_refresh_route_on_fallback(make_api, parse_sse) -> None:
+    """Buluttan yerele düşüldüğünde ara ``stage`` olayları güncel rotayı taşır."""
+    from app.deps import get_llm
+    from app.services.llm_router import RouteInfo
+
+    class FallbackRouter:
+        def route_info(self) -> RouteInfo:
+            return RouteInfo(
+                engine="offline",
+                provider="ollama",
+                model="qwen2.5:3b",
+                fallback_used=True,
+                fallback_reason="Bulut kotası doldu.",
+            )
+
+    service = FakeNoteService()
+    api = make_api(
+        {get_note_service: lambda: service, get_llm: lambda: FallbackRouter()}
+    )
+    course_id = _course(api)
+
+    response = api.client.post("/api/notes/stream", json={"course_id": course_id})
+
+    assert response.status_code == 200, response.text
+    stages = [data for name, data in parse_sse(response.text) if name == "stage"]
+    assert len(stages) >= 4  # ilk olay + planned + condense + map (+ reduce/final)
+    for data in stages:
+        assert data["engine"] == "offline"
+        assert data["model"] == "qwen2.5:3b"
+        assert data["fallback_used"] is True
+        assert data["fallback_reason"] == "Bulut kotası doldu."
 
 
 def test_note_stream_saves_with_isolated_task_session(

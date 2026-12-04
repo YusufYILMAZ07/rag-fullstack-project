@@ -9,8 +9,9 @@ yalnızca maskeli biçimi döner.
 
 Öncelik sırası
 --------------
-1. Ortam değişkenleri / ``.env`` (varsayılandan farklıysa) → her zaman kazanır,
-   böylece "anahtarı env ile sabitledim" beklentisi bozulmaz.
+1. Ortam değişkenleri / ``.env`` (dolu değer) → her zaman kazanır, böylece
+   "anahtarı env ile sabitledim" beklentisi bozulmaz. **Boş** tanımlar
+   (``APP_CLOUD_API_KEY=``) yok sayılır; arayüzden kaydedilen değeri ezmez.
 2. ``llm_settings.json`` (arayüzden yapılan son değişiklikler).
 3. ``config.py`` varsayılanları.
 """
@@ -58,9 +59,14 @@ def mask_api_key(key: str) -> str:
     return f"{value[:4]}…{value[-4:]}"
 
 
-def _dotenv_keys() -> set[str]:
-    """``.env`` dosyalarında tanımlı ``APP_`` alanlarının küçük harfli adları."""
-    keys: set[str] = set()
+def _dotenv_values() -> dict[str, str]:
+    """``.env`` dosyalarındaki **dolu** ``APP_`` alanları (küçük harf → değer).
+
+    Boş tanımlar (``APP_CLOUD_API_KEY=``) kasıtlı olarak atlanır: kullanıcı
+    arayüzden anahtar kaydettiğinde bu boş satır yüzünden ayar dosyası
+    ezilmemeli. Dolu değerler ise eskisi gibi her zaman kazanır.
+    """
+    values: dict[str, str] = {}
     for path in (PROJECT_DIR / ".env", BACKEND_DIR / ".env"):
         try:
             if not path.exists():
@@ -72,10 +78,14 @@ def _dotenv_keys() -> set[str]:
             stripped = line.strip()
             if not stripped or stripped.startswith("#") or "=" not in stripped:
                 continue
-            name = stripped.split("=", 1)[0].strip()
-            if name.upper().startswith("APP_"):
-                keys.add(name[4:].lower())
-    return keys
+            name, _, value = stripped.partition("=")
+            name = name.strip()
+            if not name.upper().startswith("APP_"):
+                continue
+            cleaned = value.strip().strip("'\"")
+            if cleaned:  # boş tanım override sayılmaz
+                values[name[4:].lower()] = cleaned
+    return values
 
 
 def env_overrides(settings: Settings) -> set[str]:
@@ -84,11 +94,18 @@ def env_overrides(settings: Settings) -> set[str]:
     Değer karşılaştırması yerine **varlık** denetlenir: arayüzden yapılan bir
     değişiklik, ortam değişkeniyle sabitlenmiş alanı "env'den geliyor" gibi
     yanlış işaretlemez; tersine, ortamda tanımlı bir alan sessizce ezilmez.
+    Boş değerler (``APP_CLOUD_API_KEY=``) tanımsız sayılır; ``.env`` dosyasında
+    kalan boş satır, arayüzden kaydedilen anahtarın yüklenmesini engellemez.
     ``settings`` parametresi yalnızca arayüz uyumu için korunur; karar vermek
     için kullanılmaz (örneğin arayüzden yapılan değişiklikler onu değiştirir).
     """
-    provided = {key.lower() for key in os.environ} | _dotenv_keys()
-    return {key for key in PERSISTED_KEYS if f"app_{key}" in provided}
+    provided = {
+        key[len("app_") :].lower()
+        for key, value in os.environ.items()
+        if key.lower().startswith("app_") and value.strip()
+    }
+    provided |= set(_dotenv_values())
+    return {key for key in PERSISTED_KEYS if key in provided}
 
 
 def _validated(data: Mapping[str, Any]) -> dict[str, Any]:

@@ -27,9 +27,17 @@ class _StubLlm:
     def __init__(self, responses: list[Any]) -> None:
         self._responses = list(responses)
         self.calls: list[list[dict[str, str]]] = []
+        self.num_predicts: list[int | None] = []
 
-    async def chat(self, messages: list[dict[str, str]], *, temperature: float = 0.0) -> str:
+    async def chat(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float = 0.0,
+        num_predict: int | None = None,
+    ) -> str:
         self.calls.append(messages)
+        self.num_predicts.append(num_predict)
         if not self._responses:
             raise AssertionError("Beklenmeyen LLM çağrısı")
         response = self._responses.pop(0)
@@ -132,8 +140,9 @@ def test_merge_to_limit_combines_units_and_page_ranges(settings) -> None:
 async def test_condense_units_enforces_map_budget(settings) -> None:
     budget = settings.note_map_input_chars
     unit = _unit(1, text="x" * (budget * 2))
+    llm = _StubLlm(["kısa ön özet"])
 
-    condensed = await _service(settings, _StubLlm(["kısa ön özet"]))._condense_units(
+    condensed = await _service(settings, llm)._condense_units(
         [unit], on_progress=None, warnings=[]
     )
 
@@ -142,6 +151,8 @@ async def test_condense_units_enforces_map_budget(settings) -> None:
     assert len(condensed[0].render()) <= budget
     assert condensed[0].pages == [1]
     assert condensed[0].files == ["A.pdf"]
+    # Ön sıkıştırma da token tavanıyla çağrılır (sonsuz tekrar döngüsü olmaz).
+    assert llm.num_predicts == [900]
 
 
 async def test_condense_units_falls_back_to_clipped_raw_text(settings) -> None:
@@ -262,14 +273,25 @@ class _StreamingStubLlm(_StubLlm):
         self._fail_first_attempt = fail_first_attempt
         self.stream_calls = 0
 
-    async def chat(self, messages: list[dict[str, str]], *, temperature: float = 0.0) -> str:
+    async def chat(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float = 0.0,
+        num_predict: int | None = None,
+    ) -> str:
         raise AssertionError("on_token varken senkron chat kullanılmamalı")
 
     async def stream_chat(
-        self, messages: list[dict[str, str]], *, temperature: float = 0.0
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float = 0.0,
+        num_predict: int | None = None,
     ) -> AsyncIterator[str]:
         self.stream_calls += 1
         self.calls.append(messages)
+        self.num_predicts.append(num_predict)
         if self._fail_first_attempt and self.stream_calls == 1:
             raise RuntimeError("geçici akış hatası")
         for position, chunk in enumerate(self._chunks):
@@ -375,11 +397,14 @@ async def test_generate_does_not_replay_text_after_partial_stream_failure(settin
 
 
 async def test_generate_continues_when_one_unit_fails(settings) -> None:
-    tuned = settings.model_copy(update={"note_map_input_chars": 500})
+    # İki bölüm oluşacak kadar uzun (tek geçiş bütçesi 1.000'in üzerinde) içerik.
+    tuned = settings.model_copy(
+        update={"note_map_input_chars": 600, "note_single_pass_chars": 1000}
+    )
     records = [
         VectorRecord(
             id=f"c{page}",
-            text="t" * 200,
+            text="t" * 550,
             metadata={
                 "doc_id": "d1",
                 "file_name": "A.pdf",
@@ -387,7 +412,7 @@ async def test_generate_continues_when_one_unit_fails(settings) -> None:
                 "chunk_index": 0,
             },
         )
-        for page in range(1, 5)
+        for page in range(1, 3)
     ]
     llm = _StubLlm(
         [
@@ -412,3 +437,107 @@ async def test_generate_continues_when_one_unit_fails(settings) -> None:
     assert "**A.pdf**" in note.markdown
     assert any("atlandı" in warning for warning in note.warnings)
     assert note.document_ids == ["d1"]
+
+
+def _page_records(texts: list[str], *, file_name: str = "A.pdf") -> list[VectorRecord]:
+    """Her metni ayrı sayfaya yerleştiren kayıtlar (sıralama deterministik)."""
+    return [
+        VectorRecord(
+            id=f"c{page}",
+            text=text,
+            metadata={
+                "doc_id": "d1",
+                "file_name": file_name,
+                "page_number": page,
+                "chunk_index": 0,
+            },
+        )
+        for page, text in enumerate(texts, start=1)
+    ]
+
+
+async def test_generate_single_pass_covers_multi_unit_document(settings) -> None:
+    """Tek geçiş bütçesine sığan çok bölümlü PDF map/reduce hattına **girmez**.
+
+    Regresyon: koşul ``len(units) == 1`` iken 2+ bölümlü ama bütçeye sığan
+    belgeler gereksiz map/reduce turuna düşüyor, %5'te uzun süre bekliyordu.
+    """
+    tuned = settings.model_copy(
+        update={"note_map_input_chars": 500, "note_single_pass_chars": 1000}
+    )
+    first, second = "1" + "x" * 399, "2" + "y" * 399
+    llm = _StubLlm(["# Ders Notu\nTek geçiş yanıtı."])
+    service = NoteService(tuned, _StubVectorStore(_page_records([first, second])), llm)
+    updates: list[dict[str, Any]] = []
+
+    async def collect(update: dict[str, Any]) -> None:
+        updates.append(update)
+
+    note = await service.generate(
+        course_id="course-1",
+        course_name="Matematik",
+        note_format=NoteFormat.DETAILED,
+        focus=NoteFocus.CONCEPTS,
+        on_progress=collect,
+    )
+
+    assert note.unit_count == 2  # planlama iki bölüm gördü
+    assert len(llm.calls) == 1  # map/reduce çağrısı yapılmadı
+    prompt = llm.calls[0][-1]["content"]
+    assert first in prompt and second in prompt
+    assert prompt.index(first) < prompt.index(second)  # sıra korunur
+    assert "Tek geçiş yanıtı" in note.markdown
+    assert any("tek geçişte" in str(item.get("message", "")) for item in updates)
+
+
+async def test_map_reduce_and_final_calls_carry_num_predict(settings) -> None:
+    """Yerel modelde map=650, reduce=900, nihai not=2048 token tavanı uygulanır."""
+    tuned = settings.model_copy(
+        update={
+            "note_map_input_chars": 500,
+            "note_single_pass_chars": 1000,
+            "note_reduce_input_chars": 1000,
+        }
+    )
+    llm = _StubLlm(
+        ["ö" * 400] * 4 + ["ü" * 400] * 2 + ["# Ders Notu\nTürev anlık hızdır."]
+    )
+    service = NoteService(
+        tuned, _StubVectorStore(_page_records(["t" * 300 for _ in range(4)])), llm
+    )
+
+    note = await service.generate(
+        course_id="course-1",
+        course_name="Matematik",
+        note_format=NoteFormat.DETAILED,
+        focus=NoteFocus.CONCEPTS,
+    )
+
+    assert note.unit_count == 4
+    assert len(llm.calls) == 7  # 4 map + 2 reduce + 1 nihai not
+    assert llm.num_predicts == [650, 650, 650, 650, 900, 900, 2048]
+
+
+async def test_streaming_final_note_uses_larger_cap_for_cloud(settings) -> None:
+    """Bulut tercih edilirken nihai not tavanı 4.096'ya çıkar."""
+
+    class _CloudStreamingStubLlm(_StreamingStubLlm):
+        prefer_cloud = True
+
+    llm = _CloudStreamingStubLlm(["# Ders Notu\nTürev anlık hızdır."])
+    service = NoteService(settings, _StubVectorStore(_records()), llm)  # type: ignore[arg-type]
+    tokens: list[str] = []
+
+    async def collect(text: str) -> None:
+        tokens.append(text)
+
+    await service.generate(
+        course_id="course-1",
+        course_name="Matematik",
+        note_format=NoteFormat.QUICK_SUMMARY,
+        focus=NoteFocus.EXAM,
+        on_token=collect,
+    )
+
+    assert tokens == ["# Ders Notu\nTürev anlık hızdır."]
+    assert llm.num_predicts == [4096]

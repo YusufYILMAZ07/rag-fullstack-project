@@ -173,3 +173,46 @@ def test_test_endpoint_reports_missing_config(api: SimpleNamespace) -> None:
     assert "yapılandırılmadı" in payload["detail"]
     assert payload["models"] == []
 
+
+def test_blank_dotenv_value_does_not_lock_field(settings, monkeypatch, tmp_path) -> None:
+    """``APP_CLOUD_API_KEY=`` gibi boş tanım alanı "env'den geliyor" saymaz.
+
+    Regresyon: ``.env`` dosyasında kalan boş satır, arayüzden kaydedilen API
+    anahtarının başlangıçta yüklenmesini engelliyordu (anahtar sessizce yok
+    sayılıyor, not üretimi yerel modele düşüyordu).
+    """
+    from app.services import llm_settings
+
+    (tmp_path / ".env").write_text(
+        "APP_CLOUD_API_KEY=\nAPP_CLOUD_PROVIDER=groq\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(llm_settings, "PROJECT_DIR", tmp_path)
+    monkeypatch.setattr(llm_settings, "BACKEND_DIR", tmp_path / "backend")
+    monkeypatch.delenv("APP_CLOUD_API_KEY", raising=False)
+
+    locked = llm_settings.env_overrides(settings)
+
+    assert "cloud_api_key" not in locked  # boş tanım kilitlemez
+    assert "cloud_provider" in locked  # dolu tanım eskisi gibi kazanır
+
+
+def test_saved_key_survives_blank_dotenv_entry(api: SimpleNamespace, monkeypatch, tmp_path) -> None:
+    """Arayüzden kaydedilen anahtar, ``.env``'deki boş satıra rağmen yüklenir."""
+    from app.core.config import Settings
+    from app.services import llm_settings
+
+    (tmp_path / ".env").write_text("APP_CLOUD_API_KEY=\n", encoding="utf-8")
+    monkeypatch.setattr(llm_settings, "PROJECT_DIR", tmp_path)
+    monkeypatch.setattr(llm_settings, "BACKEND_DIR", tmp_path / "backend")
+    monkeypatch.delenv("APP_CLOUD_API_KEY", raising=False)
+
+    llm_settings.save_llm_settings(
+        api.settings, {"cloud_api_key": SECRET, "cloud_provider": "groq"}
+    )
+
+    restarted = Settings()  # sunucu yeniden başladı
+    applied = llm_settings.load_llm_settings(restarted)
+
+    assert applied["cloud_api_key"] == SECRET
+    assert restarted.cloud_api_key == SECRET
+    assert restarted.cloud_enabled is True

@@ -33,11 +33,11 @@ from ..core.sse import SSE_HEADERS, with_heartbeat
 from ..core.utils import compact_ws, new_id, truncate, utcnow
 from ..db.models import Course, Note
 from ..db.session import get_session, get_session_factory
-from ..deps import get_export_service, get_note_service
+from ..deps import get_export_service, get_llm, get_note_service
 from ..schemas.common import Message
 from ..schemas.note import NoteGenerateRequest, NoteRead, NoteSummary
 from ..services.export_service import ExportService
-from ..services.llm_router import reset_route
+from ..services.llm_router import LlmRouter, reset_route
 from ..services.note_service import GeneratedNote, NoteService
 
 logger = logging.getLogger(__name__)
@@ -45,12 +45,34 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/notes", tags=["notes"])
 
 #: Servis aşamaları → istemciye bildirilen aşama adları.
+#: ``condense`` (uzun bölümün ön sıkıştırması) da ``mapping`` sayılır; eksik
+#: olduğunda bu olaylar sessizce düşüyor ve istemci %5'te donuyor görünüyordu.
 _STAGE_EVENTS = {
     "planned": "mapping",
+    "condense": "mapping",
     "map": "mapping",
     "reduce": "reducing",
     "final": "reducing",
 }
+
+
+def _route_fields(llm: LlmRouter | None) -> dict[str, Any]:
+    """Aktif motoru ``stage`` olayına ekler.
+
+    İlk olaydan itibaren gönderildiğinde istemci "Yerel/Bulut + model" rozetini
+    üretim bitmeden gösterebilir; ``fallback_used`` alanı buluttan yerele düşüş
+    olduğunda ara olaylarda da güncellenir.
+    """
+    if llm is None:
+        return {}
+    info = llm.route_info()
+    return {
+        "engine": info.engine,
+        "provider": info.provider,
+        "model": info.model,
+        "fallback_used": info.fallback_used,
+        "fallback_reason": info.fallback_reason,
+    }
 
 
 async def _get_course(session: AsyncSession, course_id: str) -> Course:
@@ -104,7 +126,9 @@ def _summary(note: Note) -> NoteSummary:
     )
 
 
-def _stage_event(update: dict[str, Any]) -> dict[str, Any] | None:
+def _stage_event(
+    update: dict[str, Any], *, route: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
     """Servis ilerleme gövdesini SSE ``stage`` olayına çevirir."""
     stage = _STAGE_EVENTS.get(str(update.get("stage") or ""))
     if stage is None:
@@ -118,6 +142,8 @@ def _stage_event(update: dict[str, Any]) -> dict[str, Any] | None:
         data["index"] = int(update["index"])
     if "total" in update:
         data["total"] = int(update["total"])
+    if route:
+        data.update(route)
     return {"event": "stage", "data": data}
 
 
@@ -194,6 +220,7 @@ async def stream_note(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
     notes: Annotated[NoteService, Depends(get_note_service)],
+    llm: Annotated[LlmRouter | None, Depends(get_llm)] = None,
 ) -> StreamingResponse:
     """Üretimi arka planda sürdürüp aşamaları, token'ları ve sonucu SSE ile yayınlar.
 
@@ -201,6 +228,10 @@ async def stream_note(
     istek oturumundan bağımsız kısa ömürlü bir oturumda yapılır; istemci
     bağlantıyı kopardığında akış görevi iptal edilir ve bu oturum kapanırken
     yarım işlem geri alınır.
+
+    Her ``stage`` olayı motor bilgisini (``engine``/``provider``/``model``) de
+    taşır; böylece istemci rozeti üretim bitmeden gösterebilir. ``llm``
+    bağımlılığı isteğe bağlıdır (testlerde doğrudan çağrılabilsin diye).
     """
     course = await _get_course(session, payload.course_id)
     queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
@@ -253,7 +284,12 @@ async def stream_note(
         try:
             yield {
                 "event": "stage",
-                "data": {"stage": "mapping", "message": "Planlama başladı", "progress": 0.0},
+                "data": {
+                    "stage": "mapping",
+                    "message": "Planlama başladı",
+                    "progress": 0.0,
+                    **_route_fields(llm),
+                },
             }
             while True:
                 item = await queue.get()
@@ -261,7 +297,9 @@ async def stream_note(
                     return
                 kind = item.get("kind")
                 if kind == "progress":
-                    event = _stage_event(item["payload"])
+                    # Ara olaylarda güncel rota yeniden eklenir: buluttan yerele
+                    # düşüş (fallback_used) istemciye anında yansır.
+                    event = _stage_event(item["payload"], route=_route_fields(llm))
                     if event is not None:
                         yield event
                     continue

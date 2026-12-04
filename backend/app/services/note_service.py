@@ -63,6 +63,17 @@ _FOLD_TRANSLATION = str.maketrans(
 )
 _EMPTY_SUMMARY_RE = re.compile(r"^[^a-z0-9]*icerik\s+yok\b")
 
+#: Map çağrılarında tek bölüm özeti için token tavanı (``num_predict``).
+#: Yerel ``qwen2.5:3b`` uzun istemlerde tekrar döngüsüne girip dakikalarca
+#: takılabiliyor; sabit tavan bu riski kesin olarak keser.
+_MAP_NUM_PREDICT = 650
+#: Condense (ön sıkıştırma) ve reduce (birleştirme) çağrılarının token tavanı.
+_REDUCE_NUM_PREDICT = 900
+#: Nihai ders notunun token tavanı — yerel modelde tekrar döngüsünü engeller.
+_LOCAL_FINAL_NUM_PREDICT = 2048
+#: Bulut modelleri geniş çıktı üretebildiği için daha yüksek tavan kullanılır.
+_CLOUD_FINAL_NUM_PREDICT = 4096
+
 
 def _fold(text: str) -> str:
     """Türkçe karakterleri ASCII'ye indirip küçük harfe çevirir."""
@@ -213,6 +224,11 @@ class NoteService:
         resolved_title = (title or "").strip() or f"{course_name} — Ders Notu"
         total_chars = sum(len(record.text) for record in records)
 
+        if not units:
+            raise UpstreamError(
+                "Ders notu için kullanılabilir metin bulunamadı; PDF içeriği boş görünüyor."
+            )
+
         await self._progress(
             on_progress,
             stage="planned",
@@ -220,10 +236,18 @@ class NoteService:
             progress=0.05,
         )
 
-        if len(units) == 1 and total_chars <= self._single_pass_budget:
-            source = units[0].render()
+        # Tek geçiş bütçesine sığan her PDF (yerelde ≤ 9.000, bulutta ≤ 55.000
+        # karakter) Map-Reduce'a hiç girmez: sıralı tüm parçaların metni
+        # birleştirilip tek çağrıda akış olarak yazılır. Eskiden koşul
+        # ``len(units) == 1`` olduğu için bütçeye sığan çok bölümlü belgeler
+        # gereksiz yere map/reduce hattına düşüyordu.
+        if total_chars <= self._single_pass_budget:
+            source = "\n\n".join(unit.render() for unit in units)
             await self._progress(
-                on_progress, stage="final", message="Not yazılıyor", progress=0.6
+                on_progress,
+                stage="final",
+                message=f"Not tek geçişte yazılıyor ({len(units)} bölüm, {total_chars} karakter)",
+                progress=0.6,
             )
             markdown = await self._final_note(
                 build_final_note_messages(
@@ -383,6 +407,8 @@ class NoteService:
         warnings: list[str] = []
         total = len(units)
         for position, unit in enumerate(units, start=1):
+            # Bölüm başında (5%'ten hemen sonra) net ilerleme + bölüm etiketi:
+            # istemci ilk saniyeden itibaren hangi bölümün işlendiğini görür.
             await self._progress(
                 on_progress,
                 stage="map",
@@ -401,6 +427,7 @@ class NoteService:
                     ),
                     temperature=0.1,
                     what=f"Bölüm {position} özeti ({unit.label})",
+                    num_predict=_MAP_NUM_PREDICT,
                 )
             except UpstreamError as exc:
                 logger.warning("Bölüm özetlenemedi, atlanıyor (%s): %s", unit.label, exc)
@@ -442,6 +469,8 @@ class NoteService:
             batches = _pack(unit.texts, budget)
             summaries: list[str] = []
             for batch_index, batch in enumerate(batches, start=1):
+                # Sıkıştırma ilerlemesi bölüm ve parti bazında ilerler; istemci
+                # "condense" olaylarını artık düşürmeden gösterir.
                 await self._progress(
                     on_progress,
                     stage="condense",
@@ -449,9 +478,14 @@ class NoteService:
                     total=len(batches),
                     message=(
                         f"Uzun bölüm {position}/{total} sıkıştırılıyor "
-                        f"({batch_index}/{len(batches)})"
+                        f"({unit.label}, parti {batch_index}/{len(batches)})"
                     ),
-                    progress=0.05 + 0.1 * (position / max(1, total)),
+                    progress=0.05
+                    + 0.1
+                    * (
+                        (position - 1 + batch_index / max(1, len(batches)))
+                        / max(1, total)
+                    ),
                 )
                 try:
                     summaries.append(
@@ -462,6 +496,7 @@ class NoteService:
                             ),
                             temperature=0.15,
                             what=f"Bölüm {position} ön özeti ({batch_index})",
+                            num_predict=_REDUCE_NUM_PREDICT,
                         )
                     )
                 except UpstreamError:
@@ -488,17 +523,34 @@ class NoteService:
         return unit
 
     async def _chat_with_retry(
-        self, messages: list[dict[str, str]], *, temperature: float, what: str
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float,
+        what: str,
+        num_predict: int | None = None,
     ) -> str:
-        """LLM çağrısını bir kez yeniden dener; kalıcı hatada ``UpstreamError``."""
+        """LLM çağrısını bir kez yeniden dener; kalıcı hatada ``UpstreamError``.
+
+        ``num_predict`` token tavanı yerel modelin tekrar döngüsüne girmesini
+        engeller (``None`` verilirse sağlayıcı varsayılanı kullanılır).
+        """
         last_error: Exception | None = None
         for attempt in range(1, 3):
             try:
-                return await self._llm.chat(messages, temperature=temperature)
+                return await self._llm.chat(
+                    messages, temperature=temperature, num_predict=num_predict
+                )
             except Exception as exc:
                 last_error = exc
                 logger.warning("%s başarısız (deneme %d/2): %s", what, attempt, exc)
         raise UpstreamError(f"{what} tamamlanamadı: {last_error}")
+
+    @property
+    def _final_num_predict(self) -> int:
+        """Nihai notun token tavanı (bulut tercih ediliyorsa daha yüksek)."""
+        prefer_cloud = bool(getattr(self._llm, "prefer_cloud", False))
+        return _CLOUD_FINAL_NUM_PREDICT if prefer_cloud else _LOCAL_FINAL_NUM_PREDICT
 
     async def _final_note(
         self, messages: list[dict[str, str]], *, on_token: TokenCallback | None
@@ -506,7 +558,10 @@ class NoteService:
         """Nihai notu üretir; ``on_token`` verilmişse parçaları gerçek zamanlı iletir."""
         if on_token is None:
             return await self._chat_with_retry(
-                messages, temperature=0.2, what="Nihai ders notu"
+                messages,
+                temperature=0.2,
+                what="Nihai ders notu",
+                num_predict=self._final_num_predict,
             )
         return await self._stream_final_note(messages, on_token=on_token)
 
@@ -519,11 +574,14 @@ class NoteService:
         metin istemciye iki kez akar. Parça gitmeden oluşan hatalar bir kez
         yeniden denenir (``_chat_with_retry`` ile aynı politika).
         """
+        num_predict = self._final_num_predict
         last_error: Exception | None = None
         for attempt in range(1, 3):
             chunks: list[str] = []
             try:
-                async for delta in self._llm.stream_chat(messages, temperature=0.2):
+                async for delta in self._llm.stream_chat(
+                    messages, temperature=0.2, num_predict=num_predict
+                ):
                     if not delta:
                         continue
                     chunks.append(delta)
@@ -566,8 +624,17 @@ class NoteService:
                     stage="reduce",
                     index=position,
                     total=len(batches),
-                    message=f"Ara özet {position}/{len(batches)} birleştiriliyor",
-                    progress=0.6 + 0.3 * (position / len(batches)),
+                    message=(
+                        f"Ara özet {position}/{len(batches)} birleştiriliyor "
+                        f"(adım {steps + 1})"
+                    ),
+                    # Adımlar arasında da tek yönlü artan ilerleme: 0.60 → 0.90.
+                    progress=min(
+                        0.9,
+                        0.6
+                        + 0.3
+                        * ((steps + position / max(1, len(batches))) / 6),
+                    ),
                 )
                 try:
                     merged.append(
@@ -578,6 +645,7 @@ class NoteService:
                             ),
                             temperature=0.15,
                             what=f"Ara özet {steps + 1}.{position}",
+                            num_predict=_REDUCE_NUM_PREDICT,
                         )
                     )
                 except UpstreamError:

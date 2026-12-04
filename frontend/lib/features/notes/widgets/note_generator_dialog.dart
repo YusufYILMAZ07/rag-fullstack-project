@@ -51,6 +51,9 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
   String _engineModel = '';
   bool _fallbackUsed = false;
   String _fallbackReason = '';
+
+  /// Opsiyonel kaynak daraltması; boşsa dersin tüm hazır PDF'leri kullanılır.
+  final Set<String> _selectedDocuments = <String>{};
   StreamSubscription<NoteStreamEvent>? _subscription;
 
   @override
@@ -81,6 +84,9 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
       format: _format,
       focus: _focus,
       title: _title.text.trim().isEmpty ? null : _title.text.trim(),
+      documentIds: _selectedDocuments.isEmpty
+          ? null
+          : _selectedDocuments.toList(growable: false),
       save: _save,
     );
     _subscription = ref
@@ -94,15 +100,27 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
             }
             setState(() {
               _generating = false;
+              _stageLabel = 'Üretim başarısız';
               _error = error is ApiException
                   ? error.message
                   : 'Ders notu üretilemedi: $error';
             });
           },
           onDone: () {
-            if (mounted) {
-              setState(() => _generating = false);
+            if (!mounted) {
+              return;
             }
+            setState(() {
+              _generating = false;
+              // Akış `done` olayı gelmeden kapandıysa başarı gösterme: eskiden
+              // yeşil tik çiziliyor, kullanıcı notun kaydedildiğini sanıyordu.
+              if (!_done && !_stopped && _error == null) {
+                _stageLabel = 'Akış kesildi';
+                _error =
+                    'Bağlantı tamamlanma bilgisi gelmeden kapandı; not '
+                    'kaydedilmedi. Sunucu günlüğünü kontrol edip yeniden deneyin.';
+              }
+            });
           },
         );
   }
@@ -114,8 +132,16 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
     switch (event) {
       case final NoteStageEvent stage:
         setState(() {
-          _stageLabel = stage.label;
+          _stageLabel = stage.displayLabel;
           _progress = stage.progress;
+          // Motor bilgisi ilk aşamadan itibaren gelir: rozet "%5"te görünür.
+          if (stage.engine.isNotEmpty) {
+            _engine = stage.engine;
+            _engineProvider = stage.provider;
+            _engineModel = stage.model;
+            _fallbackUsed = stage.fallbackUsed;
+            _fallbackReason = stage.fallbackReason;
+          }
         });
       case final NoteTokenEvent token:
         // Yalnızca ValueListenableBuilder abonesi yeniden çizilir.
@@ -126,11 +152,15 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
           _done = true;
           _progress = 1;
           _stageLabel = 'Tamamlandı';
-          _engine = done.engine;
-          _engineProvider = done.provider;
-          _engineModel = done.model;
-          _fallbackUsed = done.fallbackUsed;
-          _fallbackReason = done.fallbackReason;
+          // `done` motor alanlarını boş gönderirse aşama olaylarından gelen
+          // rozet bilgisi korunur.
+          if (done.engine.isNotEmpty) {
+            _engine = done.engine;
+            _engineProvider = done.provider;
+            _engineModel = done.model;
+            _fallbackUsed = done.fallbackUsed;
+            _fallbackReason = done.fallbackReason;
+          }
           // Canlı akış ham model metnidir; sunucu başlık/kaynak ekleyerek
           // sonlandırdığı için kaydedilen nihai Markdown'ı göster.
           final finalMarkdown = done.note?.markdown;
@@ -169,7 +199,12 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
-    final showPreview = _generating || _done || _buffer.value.isNotEmpty;
+    final showPreview =
+        _generating ||
+        _done ||
+        _stopped ||
+        _error != null ||
+        _buffer.value.isNotEmpty;
 
     return Dialog(
       insetPadding: const EdgeInsets.all(24),
@@ -225,6 +260,12 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
                         Icons.stop_circle_outlined,
                         size: 18,
                         color: theme.colorScheme.outline,
+                      )
+                    else if (_error != null)
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 18,
+                        color: theme.colorScheme.error,
                       )
                     else
                       Icon(
@@ -381,6 +422,8 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
           'Kaynak: dersin indekslenmiş PDF\'leri (Map-Reduce ile bölümlenir).',
           style: theme.textTheme.bodySmall,
         ),
+        const SizedBox(height: 10),
+        _buildDocumentSelector(theme),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
           initialValue: _format,
@@ -437,6 +480,58 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
           subtitle: const Text(
             'Kapatırsanız yalnızca önizleme gösterilir, listeye eklenmez.',
           ),
+        ),
+      ],
+    );
+  }
+
+  /// Hazır PDF'ler arasından kaynak seçimi.
+  ///
+  /// Seçim yapılmazsa sunucu dersin tüm indeksli PDF'lerinden not üretir; tek
+  /// PDF varsa seçici hiç gösterilmez.
+  Widget _buildDocumentSelector(ThemeData theme) {
+    final documents = ref.watch(documentsProvider(widget.courseId)).valueOrNull;
+    final ready = (documents ?? const <PdfDocument>[])
+        .where((document) => document.isReady)
+        .toList(growable: false);
+    if (ready.length < 2) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Kaynak PDF seçimi (isteğe bağlı)',
+          style: theme.textTheme.labelLarge,
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final document in ready)
+              FilterChip(
+                label: Text(
+                  document.fileName,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                selected: _selectedDocuments.contains(document.id),
+                onSelected: (selected) => setState(() {
+                  if (selected) {
+                    _selectedDocuments.add(document.id);
+                  } else {
+                    _selectedDocuments.remove(document.id);
+                  }
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _selectedDocuments.isEmpty
+              ? 'Seçim yoksa dersin tüm hazır PDF\'leri kullanılır.'
+              : '${_selectedDocuments.length} PDF seçildi.',
+          style: theme.textTheme.labelSmall,
         ),
       ],
     );
