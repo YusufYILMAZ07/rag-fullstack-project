@@ -43,10 +43,10 @@ from ..core.errors import (
     AppError,
     ConflictError,
     NotFoundError,
-    PayloadTooLargeError,
     ValidationAppError,
 )
 from ..core.sse import event_stream_response
+from ..core.uploads import read_upload_limited as _read_upload_limited
 from ..core.utils import safe_filename
 from ..db.models import Course, Document
 from ..db.session import get_session, get_session_factory
@@ -60,7 +60,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["documents"])
 
-_READ_CHUNK_BYTES = 1024 * 1024
 _TERMINAL_STATUSES = frozenset({DocumentStatus.READY.value, DocumentStatus.FAILED.value})
 #: Önizleme yanıtı tarayıcı/istemci önbelleğinde kısa süre tutulur (diskten okuma).
 _PREVIEW_CACHE_CONTROL = "private, max-age=3600"
@@ -72,30 +71,6 @@ _STAGE_STATUS: dict[str, DocumentStatus] = {
     "done": DocumentStatus.READY,
     "error": DocumentStatus.FAILED,
 }
-
-
-async def _read_upload_limited(
-    upload: UploadFile, *, limit_bytes: int, limit_mb: int
-) -> bytes:
-    """PDF'i 1 MB'lık parçalarla okur; boyut sınırı aşıldığı anda 413 fırlatır.
-
-    Tüm gövdeyi RAM'e almadan sınırı kontrol ettiği için 50 MB'lık bir dosyanın
-    bile yalnızca sınırı aşan kısmı okunur, geri kalanı hiç indirilmez.
-    """
-    chunks: list[bytes] = []
-    total = 0
-    while True:
-        chunk = await upload.read(_READ_CHUNK_BYTES)
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > limit_bytes:
-            raise PayloadTooLargeError(
-                f"PDF boyutu {limit_mb} MB sınırını aşıyor.",
-                details={"limit_bytes": limit_bytes, "read_bytes": total},
-            )
-        chunks.append(chunk)
-    return b"".join(chunks)
 
 
 def _event_from_document(document: Document) -> dict[str, Any]:

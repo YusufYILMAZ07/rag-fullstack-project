@@ -648,6 +648,60 @@ class ApiClient {
     await _send('DELETE', '/api/feynman/$sessionId');
   }
 
+  // -------------------------------------------------------------------------
+  // Çıkmış soru eşleştirici (%100 offline, LLM çağrısı yok)
+  // -------------------------------------------------------------------------
+
+  /// Geçmiş sınav PDF'ini **veya** yapıştırılan soruları ders materyaline eşleştirir.
+  ///
+  /// Sunucu üretici modeli çağırmaz: sorular hibrit getirimle (bge-m3 + BM25)
+  /// sayfalara eşleştirilir, bu yüzden yanıt saniyeler içinde döner. [pdfPath]
+  /// `null` ise [questionsText] zorunludur.
+  Future<ExamAnalysis> analyzeExam(
+    String courseId, {
+    String? pdfPath,
+    String questionsText = '',
+    List<String> documentIds = const [],
+    int maxQuestions = 40,
+    Duration timeout = const Duration(minutes: 2),
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      _uri('/api/courses/$courseId/exam-analyze'),
+    )..headers['accept'] = 'application/json';
+    request.fields['questions_text'] = questionsText;
+    request.fields['max_questions'] = '$maxQuestions';
+    if (documentIds.isNotEmpty) {
+      request.fields['document_ids'] = documentIds.join(',');
+    }
+    if (pdfPath != null && pdfPath.isNotEmpty) {
+      request.files.add(await http.MultipartFile.fromPath('file', pdfPath));
+    }
+    try {
+      final streamed = await _http.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(
+        streamed,
+      ).timeout(timeout);
+      if (response.statusCode >= 400) {
+        throw ApiException.fromHttp(
+          response.statusCode,
+          utf8.decode(response.bodyBytes, allowMalformed: true),
+        );
+      }
+      return ExamAnalysis.fromJson(
+        _map(jsonDecode(utf8.decode(response.bodyBytes))),
+      );
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException.network('Sınav analizi zaman aşımına uğradı.');
+    } on http.ClientException catch (error) {
+      throw ApiException.network('Sınav analizi başarısız: ${error.message}');
+    } on FormatException {
+      throw const ApiException('Sunucu geçersiz bir yanıt döndürdü.');
+    }
+  }
+
   static String? filenameFromDisposition(String? header) {
     if (header == null || header.isEmpty) {
       return null;

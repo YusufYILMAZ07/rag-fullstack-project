@@ -67,6 +67,77 @@ class HealthComponent {
   bool extraBool(String key) => extra[key] == true;
 }
 
+/// Edge–Cloud yönlendirme sayaçları (`GET /health` → `telemetry`).
+///
+/// Sunucu her LLM çağrısını sayar: `localRatioPct` yükseldikçe işlerin daha
+/// çoğu cihazda kalmış (daha gizli + daha ucuz) demektir.
+class RouteTelemetry {
+  const RouteTelemetry({
+    this.localCalls = 0,
+    this.cloudCalls = 0,
+    this.fallbackCalls = 0,
+    this.totalCalls = 0,
+    this.localRatioPct = 0,
+    this.cloudRatioPct = 0,
+    this.avgLocalMs = 0,
+    this.avgCloudMs = 0,
+    this.lastEngine = '',
+    this.lastPolicy = '',
+    this.mode = '',
+  });
+
+  factory RouteTelemetry.fromJson(Map<String, dynamic> json) => RouteTelemetry(
+    localCalls: _int(json['local_calls']),
+    cloudCalls: _int(json['cloud_calls']),
+    fallbackCalls: _int(json['fallback_calls']),
+    totalCalls: _int(json['total_calls']),
+    localRatioPct: _double(json['local_ratio_pct']),
+    cloudRatioPct: _double(json['cloud_ratio_pct']),
+    avgLocalMs: _int(json['avg_local_ms']),
+    avgCloudMs: _int(json['avg_cloud_ms']),
+    lastEngine: _str(json['last_engine']),
+    lastPolicy: _str(json['last_policy']),
+    mode: _str(json['mode']),
+  );
+
+  final int localCalls;
+  final int cloudCalls;
+  final int fallbackCalls;
+  final int totalCalls;
+  final double localRatioPct;
+  final double cloudRatioPct;
+  final int avgLocalMs;
+  final int avgCloudMs;
+  final String lastEngine;
+  final String lastPolicy;
+  final String mode;
+
+  bool get hasData => totalCalls > 0;
+
+  /// Motivasyon satırı: "Yerel %80 (1240 ms) · Bulut %20 (2100 ms) · 1 yedek".
+  String get summaryLabel {
+    if (!hasData) {
+      return 'Henüz LLM çağrısı yapılmadı.';
+    }
+    final local = localRatioPct.toStringAsFixed(0);
+    final cloud = cloudRatioPct.toStringAsFixed(0);
+    final parts = <String>[
+      'Yerel %$local ($localCalls çağrı, ${avgLocalMs}ms)',
+      'Bulut %$cloud ($cloudCalls çağrı, ${avgCloudMs}ms)',
+      if (fallbackCalls > 0) '$fallbackCalls yedek geçiş',
+    ];
+    return parts.join(' · ');
+  }
+
+  /// Gizlilik özeti: işlerin ne kadarı cihazda kaldı?
+  String get privacyLabel {
+    if (!hasData) {
+      return 'Yönlendirme verisi birikiyor.';
+    }
+    return 'Çağrıların %${localRatioPct.toStringAsFixed(0)} kadarı cihazda kaldı.';
+  }
+}
+
 class HealthStatus {
   const HealthStatus({
     required this.status,
@@ -75,6 +146,7 @@ class HealthStatus {
     required this.models,
     required this.components,
     this.settings = const {},
+    this.telemetry = const RouteTelemetry(),
   });
 
   factory HealthStatus.fromJson(Map<String, dynamic> json) => HealthStatus(
@@ -87,6 +159,7 @@ class HealthStatus {
         .map(HealthComponent.fromJson)
         .toList(growable: false),
     settings: _map(json['settings']),
+    telemetry: RouteTelemetry.fromJson(_map(json['telemetry'])),
   );
 
   final String status;
@@ -101,15 +174,19 @@ class HealthStatus {
   String get llmModel => _str(models['llm'], 'qwen2.5:3b');
   String get embeddingModel => _str(models['embedding'], 'bge-m3');
 
-  /// `auto`, `cloud` veya `offline` (sunucunun etkin LLM modu).
+  /// `auto`, `smart`, `cloud` veya `offline` (sunucunun etkin LLM modu).
   String get llmMode => _str(settings['llm_mode'], 'auto');
 
   String get llmModeLabel => switch (llmMode) {
+    'smart' => 'Akıllı (Edge–Cloud)',
     'auto' => 'Hibrit',
     'cloud' => 'Bulut',
     'offline' => 'Yerel',
     _ => llmMode,
   };
+
+  /// Edge–Cloud yönlendirme sayacı (`/health` → `telemetry`).
+  final RouteTelemetry telemetry;
 
   /// Son çağrıda kullanılan motor: `cloud` / `offline`.
   String get engine {
@@ -217,7 +294,11 @@ class LlmSettings {
 
   bool get isHybrid => llmMode == 'auto';
 
+  /// `smart` modu: kısa işler yerelde, uzun sentez bulutta.
+  bool get isSmart => llmMode == 'smart';
+
   String get modeLabel => switch (llmMode) {
+    'smart' => 'Akıllı (Edge–Cloud)',
     'auto' => 'Hibrit',
     'cloud' => 'Bulut',
     'offline' => 'Yerel',
@@ -508,6 +589,8 @@ class NoteStreamRequest {
     this.title,
     this.documentIds,
     this.save = true,
+    this.pageStart,
+    this.pageEnd,
   });
 
   final String courseId;
@@ -517,6 +600,24 @@ class NoteStreamRequest {
   final List<String>? documentIds;
   final bool save;
 
+  /// Opsiyonel sayfa aralığı (1 tabanlı). İkisi de `null` ise tüm sayfalar.
+  final int? pageStart;
+  final int? pageEnd;
+
+  /// Kullanıcıya gösterilecek aralık etiketi (aralık yoksa boş).
+  String get pageRangeLabel {
+    if (pageStart == null && pageEnd == null) {
+      return '';
+    }
+    if (pageEnd == null) {
+      return 's. $pageStart+';
+    }
+    if (pageStart == null) {
+      return 's. 1-$pageEnd';
+    }
+    return 's. $pageStart-$pageEnd';
+  }
+
   Map<String, dynamic> toJson() => {
     'course_id': courseId,
     'format': format,
@@ -524,6 +625,8 @@ class NoteStreamRequest {
     if (title != null && title!.trim().isNotEmpty) 'title': title!.trim(),
     if (documentIds != null && documentIds!.isNotEmpty)
       'document_ids': documentIds,
+    if (pageStart != null) 'page_start': pageStart,
+    if (pageEnd != null) 'page_end': pageEnd,
     'save': save,
   };
 }
@@ -965,6 +1068,197 @@ class FeynmanEvaluation {
   /// Yüksek şiddetli yanılgı sayısı (arayüz rozetinde kullanılır).
   int get severeMisconceptionCount =>
       misconceptions.where((item) => item.severity == 'high').length;
+}
+
+// ---------------------------------------------------------------------------
+// Çıkmış soru eşleştirici (exam-weighted study)
+// ---------------------------------------------------------------------------
+
+/// Eşleşen tek PDF sayfası (tıklanınca görsel kanıt açılır).
+class ExamMatchPage {
+  const ExamMatchPage({
+    this.docId = '',
+    this.fileName = 'belge.pdf',
+    this.pageNumber = 0,
+    this.chunkId = '',
+    this.score = 0,
+    this.snippet = '',
+  });
+
+  factory ExamMatchPage.fromJson(Map<String, dynamic> json) => ExamMatchPage(
+    docId: _str(json['doc_id']),
+    fileName: _str(json['file_name'], 'belge.pdf'),
+    pageNumber: _int(json['page_number']),
+    chunkId: _str(json['chunk_id']),
+    score: _double(json['score']),
+    snippet: _str(json['snippet']),
+  );
+
+  final String docId;
+  final String fileName;
+  final int pageNumber;
+  final String chunkId;
+  final double score;
+  final String snippet;
+
+  /// `Dosya.pdf, s. 42`
+  String get label =>
+      pageNumber > 0 ? '$fileName, s. $pageNumber' : fileName;
+
+  bool get canPreview => docId.isNotEmpty && pageNumber > 0;
+}
+
+/// Tek sınav sorusunun materyaldeki en iyi eşleşmeleri.
+class ExamQuestionMatch {
+  const ExamQuestionMatch({
+    required this.index,
+    required this.question,
+    this.matches = const [],
+    this.topScore = 0,
+    this.coverage = 'weak',
+  });
+
+  factory ExamQuestionMatch.fromJson(Map<String, dynamic> json) =>
+      ExamQuestionMatch(
+        index: _int(json['index']),
+        question: _str(json['question']),
+        matches: _list(json['matches'])
+            .whereType<Map<String, dynamic>>()
+            .map(ExamMatchPage.fromJson)
+            .toList(growable: false),
+        topScore: _double(json['top_score']),
+        coverage: _str(json['coverage'], 'weak'),
+      );
+
+  final int index;
+  final String question;
+  final List<ExamMatchPage> matches;
+  final double topScore;
+
+  /// `strong` | `partial` | `weak`
+  final String coverage;
+
+  bool get covered => coverage != 'weak';
+
+  String get coverageLabel => switch (coverage) {
+    'strong' => 'Güçlü',
+    'partial' => 'Kısmi',
+    _ => 'Zayıf',
+  };
+}
+
+/// Sınavda en çok çıkan sayfa (ağırlık yüzdesiyle).
+class ExamHotspot {
+  const ExamHotspot({
+    this.docId = '',
+    this.fileName = 'belge.pdf',
+    this.pageNumber = 0,
+    this.hits = 0,
+    this.weightPct = 0,
+    this.questionIndices = const [],
+  });
+
+  factory ExamHotspot.fromJson(Map<String, dynamic> json) => ExamHotspot(
+    docId: _str(json['doc_id']),
+    fileName: _str(json['file_name'], 'belge.pdf'),
+    pageNumber: _int(json['page_number']),
+    hits: _int(json['hits']),
+    weightPct: _double(json['weight_pct']),
+    questionIndices: _list(
+      json['question_indices'],
+    ).map((item) => _int(item)).toList(growable: false),
+  );
+
+  final String docId;
+  final String fileName;
+  final int pageNumber;
+  final int hits;
+  final double weightPct;
+  final List<int> questionIndices;
+
+  String get label =>
+      pageNumber > 0 ? '$fileName, s. $pageNumber' : fileName;
+
+  bool get canPreview => docId.isNotEmpty && pageNumber > 0;
+}
+
+/// Slaytlarda karşılığı zayıf kalan soru (çalışma boşluğu).
+class ExamUncoveredQuestion {
+  const ExamUncoveredQuestion({
+    required this.index,
+    required this.question,
+    this.bestScore = 0,
+    this.bestLabel = '',
+  });
+
+  factory ExamUncoveredQuestion.fromJson(Map<String, dynamic> json) =>
+      ExamUncoveredQuestion(
+        index: _int(json['index']),
+        question: _str(json['question']),
+        bestScore: _double(json['best_score']),
+        bestLabel: _str(json['best_label']),
+      );
+
+  final int index;
+  final String question;
+  final double bestScore;
+  final String bestLabel;
+}
+
+/// `POST /api/courses/{id}/exam-analyze` yanıtı.
+class ExamAnalysis {
+  const ExamAnalysis({
+    required this.courseId,
+    this.source = 'text',
+    this.fileName = '',
+    this.questionCount = 0,
+    this.questionMatches = const [],
+    this.hotspots = const [],
+    this.uncoveredQuestions = const [],
+    this.warnings = const [],
+    this.durationMs = 0,
+    this.coveredCount = 0,
+    this.coveragePct = 0,
+  });
+
+  factory ExamAnalysis.fromJson(Map<String, dynamic> json) => ExamAnalysis(
+    courseId: _str(json['course_id']),
+    source: _str(json['source'], 'text'),
+    fileName: _str(json['file_name']),
+    questionCount: _int(json['question_count']),
+    questionMatches: _list(json['question_matches'])
+        .whereType<Map<String, dynamic>>()
+        .map(ExamQuestionMatch.fromJson)
+        .toList(growable: false),
+    hotspots: _list(json['hotspots'])
+        .whereType<Map<String, dynamic>>()
+        .map(ExamHotspot.fromJson)
+        .toList(growable: false),
+    uncoveredQuestions: _list(json['uncovered_questions'])
+        .whereType<Map<String, dynamic>>()
+        .map(ExamUncoveredQuestion.fromJson)
+        .toList(growable: false),
+    warnings: _list(json['warnings']).map((item) => _str(item)).toList(),
+    durationMs: _int(json['duration_ms']),
+    coveredCount: _int(json['covered_count']),
+    coveragePct: _double(json['coverage_pct']),
+  );
+
+  final String courseId;
+
+  /// `pdf` | `text`
+  final String source;
+  final String fileName;
+  final int questionCount;
+  final List<ExamQuestionMatch> questionMatches;
+  final List<ExamHotspot> hotspots;
+  final List<ExamUncoveredQuestion> uncoveredQuestions;
+  final List<String> warnings;
+  final int durationMs;
+  final int coveredCount;
+  final double coveragePct;
+
+  bool get hasResults => questionCount > 0;
 }
 
 // ---------------------------------------------------------------------------

@@ -190,6 +190,26 @@ class NoteService:
             return max(settings.note_single_pass_chars, settings.cloud_note_single_pass_chars)
         return settings.note_single_pass_chars
 
+    @property
+    def _offline_engine(self) -> bool:
+        """Aktif motor yerel mi (bulut kapalı veya ``offline`` modu)?"""
+        settings = self._settings
+        return settings.llm_mode == "offline" or not settings.cloud_enabled
+
+    @property
+    def _map_unit_limit(self) -> int:
+        """Map aşamasına girecek en fazla bölüm sayısı.
+
+        Çevrimdışı üretimde (8 GB cihaz + yerel model) 420 sayfalık bir kitap
+        150+ ardışık LLM çağrısına dönüşüp zaman aşımına takılıyordu. Bu yüzden
+        yerel motorda daha küçük güvenlik valfi (``offline_note_max_map_units``)
+        uygulanır; bulutta geniş bütçe (``note_max_map_units``) korunur.
+        """
+        settings = self._settings
+        if self._offline_engine:
+            return min(settings.note_max_map_units, settings.offline_note_max_map_units)
+        return settings.note_max_map_units
+
     async def generate(
         self,
         *,
@@ -199,6 +219,8 @@ class NoteService:
         focus: NoteFocus,
         document_ids: Sequence[str] | None = None,
         title: str | None = None,
+        page_start: int | None = None,
+        page_end: int | None = None,
         on_progress: ProgressCallback | None = None,
         on_token: TokenCallback | None = None,
     ) -> GeneratedNote:
@@ -210,16 +232,36 @@ class NoteService:
             raise NotFoundError(
                 "Bu ders için indekslenmiş içerik bulunamadı. Önce bir PDF yükleyin."
             )
+        records = self._filter_pages(records, page_start=page_start, page_end=page_end)
+        if not records:
+            raise NotFoundError(
+                "Seçilen sayfa aralığında indekslenmiş metin bulunamadı. "
+                "Aralığı genişletin veya farklı bir PDF seçin.",
+                details={"page_start": page_start, "page_end": page_end},
+            )
 
         ordered = sorted(records, key=_record_sort_key)
         warnings: list[str] = []
         units = self._build_units(ordered)
-        if len(units) > settings.note_max_map_units:
+        limit = self._map_unit_limit
+        if len(units) > limit:
             original = len(units)
-            units = self._merge_to_limit(units, settings.note_max_map_units)
-            warnings.append(
-                f"Belge çok uzun: {original} bölüm, {len(units)} bölüme indirildi."
-            )
+            units = self._merge_to_limit(units, limit)
+            if limit < settings.note_max_map_units:
+                # Güvenlik valfi yalnızca çağrı sayısını sınırlamaz; birleşen
+                # bölümlerin metni ``note_map_input_chars`` bütçesine deterministik
+                # olarak sığdırılır. Böylece ``_condense_units`` ek LLM çağrısı
+                # yapmaz ve toplam çağrı sayısı ≤ limit kalır.
+                units = [self._fit_unit(unit, settings.note_map_input_chars) for unit in units]
+                warnings.append(
+                    f"Belge çok uzun ({original} bölüm): çevrimdışı modda en fazla "
+                    f"{limit} bölüm özetlenir. Daha ayrıntılı not için sayfa aralığı "
+                    "seçin veya bulut motorunu etkinleştirin."
+                )
+            else:
+                warnings.append(
+                    f"Belge çok uzun: {original} bölüm, {len(units)} bölüme indirildi."
+                )
 
         resolved_title = (title or "").strip() or f"{course_name} — Ders Notu"
         total_chars = sum(len(record.text) for record in records)
@@ -232,7 +274,10 @@ class NoteService:
         await self._progress(
             on_progress,
             stage="planned",
-            message=f"{len(units)} bölüm planlandı ({total_chars} karakter)",
+            message=(
+                f"{len(units)} bölüm planlandı ({total_chars} karakter"
+                f"{self._page_range_label(page_start, page_end)})"
+            ),
             progress=0.05,
         )
 
@@ -319,6 +364,42 @@ class NoteService:
         if document_ids:
             where["doc_id"] = {"$in": [str(item) for item in document_ids]}
         return await self._vector_store.fetch_all(where=where)
+
+    @staticmethod
+    def _filter_pages(
+        records: Sequence[VectorRecord],
+        *,
+        page_start: int | None,
+        page_end: int | None,
+    ) -> list[VectorRecord]:
+        """Kayıtları sayfa numarasına göre süzer (uçlar dahil).
+
+        Sayfa bilgisi olmayan parçalar aralık verildiğinde atlanır: kullanıcı
+        "yalnızca bu bölüm" dediğinde eksik sayfalı parçalar notu kirletmemeli.
+        """
+        if page_start is None and page_end is None:
+            return list(records)
+        low = page_start if page_start is not None else 1
+        kept: list[VectorRecord] = []
+        for record in records:
+            page = int((record.metadata or {}).get("page_number") or 0)
+            if page < low:
+                continue
+            if page_end is not None and page > page_end:
+                continue
+            kept.append(record)
+        return kept
+
+    @staticmethod
+    def _page_range_label(page_start: int | None, page_end: int | None) -> str:
+        """İlerleme mesajına eklenecek aralık etiketi (boşsa ``""``)."""
+        if page_start is None and page_end is None:
+            return ""
+        if page_end is None:
+            return f", s. {page_start}+"
+        if page_start is None:
+            return f", s. 1-{page_end}"
+        return f", s. {page_start}-{page_end}"
 
     def _build_units(self, records: Sequence[VectorRecord]) -> list[NoteUnit]:
         budget = self._settings.note_map_input_chars

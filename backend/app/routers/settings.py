@@ -7,6 +7,7 @@ Uçlar
 * ``DELETE /api/settings/llm``      → kayıtlı ayarları sil, ``.env``'e dön
 * ``POST   /api/settings/llm/test`` → bulut anahtarını/ucunu doğrula
 * ``GET    /api/settings/llm/route``→ son çağrının arka ucu (bulut/offline)
+* ``GET    /api/settings/telemetry``→ yerel/bulut çağrı oranı, yedek, gecikme
 
 Güncelleme anında geçerlidir: ``Settings`` tek örneği (``get_settings``) üzerinde
 çalıştığı için ``LlmRouter`` bir sonraki istekte yeni sağlayıcıyı kullanır; servis
@@ -24,7 +25,13 @@ from ..core.config import get_settings
 from ..core.errors import UpstreamError
 from ..deps import get_llm
 from ..schemas.common import Message
-from ..schemas.settings import LlmRouteRead, LlmSettingsRead, LlmSettingsUpdate, LlmTestResult
+from ..schemas.settings import (
+    LlmRouteRead,
+    LlmSettingsRead,
+    LlmSettingsUpdate,
+    LlmTestResult,
+    RouteTelemetryRead,
+)
 from ..services.llm_router import LlmRouter
 from ..services.llm_settings import (
     PERSISTED_KEYS,
@@ -110,6 +117,23 @@ async def read_llm_route(
 ) -> LlmRouteRead:
     """Son çağrının bulut/offline rotasını ve yedek kullanım nedenini döndürür."""
     return LlmRouteRead.model_validate(llm.route_info().to_dict())
+
+
+@router.get(
+    "/telemetry",
+    response_model=RouteTelemetryRead,
+    summary="Edge–Cloud yönlendirme telemetrisi",
+)
+async def read_route_telemetry(
+    llm: Annotated[LlmRouter, Depends(get_llm)],
+) -> RouteTelemetryRead:
+    """Yerel/bulut çağrı sayaçlarını, oranları ve ortalama gecikmeleri döndürür.
+
+    ``local_ratio_pct`` yükseldikçe işlerin daha çoğu cihazda kalmış demektir;
+    arayüz bunu "gizlilik & yönlendirme" özeti olarak gösterir. Sayaçlar süreç
+    ömrü boyunca birikir ve anahtar/istemci adresi gibi sırlar içermez.
+    """
+    return RouteTelemetryRead.model_validate(llm.telemetry_snapshot())
 
 
 @router.post("/llm/test", response_model=LlmTestResult, summary="Bulut bağlantısını doğrula")

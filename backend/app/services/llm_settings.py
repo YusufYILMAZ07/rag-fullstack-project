@@ -45,7 +45,7 @@ PERSISTED_KEYS: tuple[str, ...] = (
     "cloud_base_url",
 )
 
-_LLM_MODES = ("auto", "cloud", "offline")
+_LLM_MODES = ("smart", "auto", "cloud", "offline")
 _FORMAT_VERSION = 1
 
 

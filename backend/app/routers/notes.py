@@ -190,6 +190,8 @@ async def create_note(
         focus=payload.focus,
         document_ids=payload.document_ids,
         title=payload.title,
+        page_start=payload.page_start,
+        page_end=payload.page_end,
     )
     if payload.save:
         note = await _save_note(session, payload, generated)
@@ -253,6 +255,8 @@ async def stream_note(
                 focus=payload.focus,
                 document_ids=payload.document_ids,
                 title=payload.title,
+                page_start=payload.page_start,
+                page_end=payload.page_end,
                 on_progress=on_progress,
                 on_token=on_token,
             )

@@ -187,6 +187,21 @@ class OllamaLlm:
         url = f"{self._settings.ollama_url}{path}"
         try:
             response = await self._client.post(url, json=payload, timeout=total_timeout)
+        except httpx.TimeoutException as exc:
+            # Zaman aşımı, bağlantı reddinden farklıdır: Ollama ayakta ama model
+            # isteği bitiremiyor (8 GB cihazda 600 sn'lik sınır aşılabilir).
+            # Kullanıcıya "sunucu kapalı" demek yanlış yönlendirir; küçük sayfa
+            # aralığı veya bulut motoru önerilir.
+            raise UpstreamError(
+                "Yerel LLM yanıt süresi doldu (zaman aşımı). "
+                "Daha küçük sayfa aralığı seçin veya Bulut LLM'i etkinleştirin.",
+                details={
+                    "timeout_seconds": total_timeout,
+                    "model": payload.get("model"),
+                    "hint": "Ayarlar → AI Motoru → Akıllı/Hibrit mod ile bulut "
+                    "motorunu etkinleştirin ya da sayfa aralığını daraltın.",
+                },
+            ) from exc
         except httpx.TransportError as exc:
             raise UpstreamError(
                 "Yerel LLM servisine (Ollama) ulaşılamadı.",

@@ -107,6 +107,39 @@ class HealthSummaryCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 10),
+            if (health != null && health.telemetry.hasData) ...[
+              Row(
+                children: [
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 14,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      health.telemetry.summaryLabel,
+                      key: const Key('health-telemetry'),
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ),
+                  if (health.telemetry.lastPolicy.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        health.telemetry.lastPolicy,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+            ],
             Text(
               sync.online
                   ? 'Sunucu: $serverUrl'

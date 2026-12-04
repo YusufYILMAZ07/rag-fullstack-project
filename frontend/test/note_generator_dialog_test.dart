@@ -240,4 +240,53 @@ void main() {
 
     expect(find.byType(FilterChip), findsNothing);
   });
+
+  testWidgets('sayfa aralığı isteğe page_start/page_end olarak eklenir', (
+    tester,
+  ) async {
+    final repository = await _pumpDialog(tester);
+
+    await tester.enterText(find.byKey(const Key('note-page-start')), '12');
+    await tester.enterText(find.byKey(const Key('note-page-end')), '48');
+    await _startGeneration(tester);
+
+    final request = repository.lastRequest!;
+    expect(request.pageStart, 12);
+    expect(request.pageEnd, 48);
+    expect(request.pageRangeLabel, 's. 12-48');
+    expect(request.toJson()['page_start'], 12);
+    expect(request.toJson()['page_end'], 48);
+  });
+
+  testWidgets('boş sayfa aralığı isteğe sayfa alanı eklemez', (tester) async {
+    final repository = await _pumpDialog(tester);
+
+    await _startGeneration(tester);
+
+    final request = repository.lastRequest!;
+    expect(request.pageStart, isNull);
+    expect(request.pageEnd, isNull);
+    expect(request.toJson().containsKey('page_start'), isFalse);
+    expect(request.toJson().containsKey('page_end'), isFalse);
+  });
+
+  testWidgets('ters sayfa aralığında üretim başlamaz', (tester) async {
+    final repository = await _pumpDialog(tester);
+
+    await tester.enterText(find.byKey(const Key('note-page-start')), '40');
+    await tester.enterText(find.byKey(const Key('note-page-end')), '10');
+    await _startGeneration(tester);
+
+    expect(find.text('Bitiş sayfası başlangıçtan küçük olamaz.'), findsOneWidget);
+    expect(repository.lastRequest, isNull);
+  });
+
+  testWidgets('sayısal olmayan sayfa değeri reddedilir', (tester) async {
+    await _pumpDialog(tester);
+
+    await tester.enterText(find.byKey(const Key('note-page-start')), 'abc');
+    await _startGeneration(tester);
+
+    expect(find.text('Sayfa numaraları yalnızca rakam olmalı.'), findsOneWidget);
+  });
 }

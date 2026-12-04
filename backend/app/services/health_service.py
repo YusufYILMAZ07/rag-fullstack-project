@@ -178,6 +178,7 @@ async def build_health_report(
         ),
         components=components,
         settings=settings.summary(),
+        telemetry=llm.telemetry_snapshot(),
     )
 
 
@@ -202,11 +203,15 @@ def _llm_component(
             },
         )
     if settings.llm_mode != "offline" and settings.cloud_enabled:
-        detail = (
-            f"Yerel yedek: {route.model} (bulut: {settings.cloud_provider})"
-            if route.fallback_used
-            else f"Bulut: {route.provider}/{route.model}"
-        )
+        if settings.llm_mode == "smart":
+            detail = (
+                f"Akıllı yönlendirme: kısa istekler yerel ({settings.llm_model}), "
+                f"uzun sentez bulutta ({settings.cloud_provider}/{settings.cloud_model_name})"
+            )
+        elif route.fallback_used:
+            detail = f"Yerel yedek: {route.model} (bulut: {settings.cloud_provider})"
+        else:
+            detail = f"Bulut: {route.provider}/{route.model}"
         return ComponentHealth(
             name="llm",
             state=ComponentState.OK,
@@ -217,6 +222,7 @@ def _llm_component(
                 "model": route.model,
                 "fallback_used": route.fallback_used,
                 "fallback_reason": route.fallback_reason,
+                "policy": route.policy,
                 "offline_model": settings.llm_model,
             },
         )

@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from app.core.enums import NoteFocus, NoteFormat
-from app.core.errors import UpstreamError
+from app.core.errors import NotFoundError, UpstreamError
 from app.rag.vector_store import VectorRecord
 from app.services.note_service import (
     NoteService,
@@ -182,6 +182,137 @@ async def test_condense_units_skips_short_units_without_calling_llm(settings) ->
 
     assert condensed == units
     assert llm.calls == []
+
+
+# ------------------------------------------------- sayfa aralığı ve offline valf
+
+
+def _paged_records(pages: int = 5, chars: int = 200) -> list[VectorRecord]:
+    return [
+        VectorRecord(
+            id=f"c{page}",
+            text=f"{page}. sayfa içeriği " + "x" * chars,
+            metadata={
+                "doc_id": "d1",
+                "file_name": "A.pdf",
+                "page_number": page,
+                "chunk_index": 0,
+            },
+        )
+        for page in range(1, pages + 1)
+    ]
+
+
+def test_filter_pages_keeps_only_requested_range() -> None:
+    records = _paged_records(pages=5)
+
+    kept = NoteService._filter_pages(records, page_start=2, page_end=4)
+
+    assert [record.metadata["page_number"] for record in kept] == [2, 3, 4]
+    assert NoteService._filter_pages(records, page_start=None, page_end=None) == records
+    assert len(NoteService._filter_pages(records, page_start=4, page_end=None)) == 2
+    assert len(NoteService._filter_pages(records, page_start=None, page_end=2)) == 2
+
+
+def test_filter_pages_drops_records_without_page_metadata() -> None:
+    records = [
+        VectorRecord(id="c1", text="sayfasız", metadata={"doc_id": "d1"}),
+        *_paged_records(pages=2),
+    ]
+
+    kept = NoteService._filter_pages(records, page_start=1, page_end=2)
+
+    assert [record.id for record in kept] == ["c1", "c2"]
+    assert len(NoteService._filter_pages(records, page_start=None, page_end=None)) == 3
+
+
+async def test_generate_only_sends_selected_pages_to_model(settings) -> None:
+    llm = _StubLlm(["Nihai not."])
+    service = NoteService(settings, _StubVectorStore(_paged_records()), llm)  # type: ignore[arg-type]
+
+    await service.generate(
+        course_id="course-1",
+        course_name="Analiz",
+        note_format=NoteFormat.QUICK_SUMMARY,
+        focus=NoteFocus.EXAM,
+        page_start=3,
+        page_end=4,
+    )
+
+    source = "\n\n".join(message["content"] for message in llm.calls[0])
+    assert "3. sayfa içeriği" in source
+    assert "4. sayfa içeriği" in source
+    assert "1. sayfa içeriği" not in source
+    assert "5. sayfa içeriği" not in source
+
+
+async def test_generate_reports_empty_page_range(settings) -> None:
+    llm = _StubLlm([])
+    service = NoteService(settings, _StubVectorStore(_paged_records()), llm)  # type: ignore[arg-type]
+
+    with pytest.raises(NotFoundError) as excinfo:
+        await service.generate(
+            course_id="course-1",
+            course_name="Analiz",
+            note_format=NoteFormat.DETAILED,
+            focus=NoteFocus.CONCEPTS,
+            page_start=90,
+            page_end=99,
+        )
+
+    assert "sayfa aralığında" in excinfo.value.message
+    assert llm.calls == []
+
+
+async def test_offline_mode_caps_map_units_and_warns(settings) -> None:
+    """420 sayfalık kitap: çevrimdışı modda çağrı sayısı sabit valfe iner."""
+    tuned = settings.model_copy(
+        update={
+            "llm_mode": "offline",
+            "cloud_api_key": "",
+            "offline_note_max_map_units": 2,
+            "note_max_map_units": 80,
+        }
+    )
+    records = _paged_records(pages=6, chars=2000)
+    llm = _StubLlm(["Bölüm özeti bir.", "Bölüm özeti iki.", "Nihai not."])
+    service = NoteService(tuned, _StubVectorStore(records), llm)  # type: ignore[arg-type]
+
+    note = await service.generate(
+        course_id="course-1",
+        course_name="Analiz",
+        note_format=NoteFormat.DETAILED,
+        focus=NoteFocus.CONCEPTS,
+    )
+
+    assert note.unit_count == 2
+    # 2 map + 1 final: ön sıkıştırma LLM çağrısı yapılmadı (deterministik kırpma).
+    assert len(llm.calls) == 3
+    assert any("en fazla 2 bölüm" in warning for warning in note.warnings)
+    assert any("sayfa aralığı" in warning for warning in note.warnings)
+    for call in llm.calls[:2]:
+        user_text = next(
+            message["content"] for message in call if "sayfa içeriği" in message["content"]
+        )
+        # İstem başlığı (~300 karakter) + bütçeye kırpılmış metin; ham 6 sayfa
+        # (12.000 karakter) modele hiç gitmez.
+        assert len(user_text) <= tuned.note_map_input_chars + 400
+        assert len(user_text) < 6000
+
+
+def test_cloud_mode_keeps_wide_map_unit_budget(settings) -> None:
+    tuned = settings.model_copy(
+        update={
+            "llm_mode": "auto",
+            "cloud_provider": "gemini",
+            "cloud_api_key": "sk-test-123456",
+        }
+    )
+
+    service = NoteService(tuned, _StubVectorStore([]), _StubLlm([]))  # type: ignore[arg-type]
+
+    assert service._map_unit_limit == tuned.note_max_map_units
+    assert tuned.offline_note_max_map_units < tuned.note_max_map_units
 
 
 async def test_map_units_retries_once_then_succeeds(settings) -> None:

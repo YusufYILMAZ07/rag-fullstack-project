@@ -75,10 +75,15 @@ class Settings(BaseSettings):
     llm_preload_on_start: bool = False
 
     # ------------------------------------------------- hibrit LLM (bulut/offline)
+    #: ``smart``   → karmaşıklığa göre yönlendirme: kısa soru-cevap yerel,
+    #:               uzun not/Feynman/quiz sentezi bulut (hata varsa yerele düşer)
     #: ``auto``  → bulut yapılandırılmışsa bulut, hata/limit durumunda offline
     #: ``cloud`` → yalnızca bulut (anahtar yoksa anlaşılır hata)
     #: ``offline`` → yalnızca Ollama (dış istek yok, %100 offline garanti)
-    llm_mode: Literal["auto", "cloud", "offline"] = "auto"
+    llm_mode: Literal["smart", "auto", "cloud", "offline"] = "auto"
+    #: ``smart`` modda yerel modelde kalan isteklerin en büyük giriş uzunluğu
+    #: (karakter). Daha uzun girişler bağlam sentezi sayılır ve buluta gider.
+    smart_local_max_chars: int = Field(default=3500, ge=200)
     cloud_provider: str = "gemini"
     #: API anahtarı hiçbir günlükte/yanıtta görünmez; yalnızca maskeli özeti döner.
     cloud_api_key: str = ""
@@ -134,6 +139,11 @@ class Settings(BaseSettings):
     note_reduce_input_chars: int = Field(default=6000, ge=1000)
     note_single_pass_chars: int = Field(default=9000, ge=1000)
     note_max_map_units: int = Field(default=80, ge=1)
+    #: Çevrimdışı (yerel) üretimde güvenlik valfi: 420 sayfalık bir kitapta
+    #: 150+ ardışık map çağrısı yerine en fazla bu kadar bölüm özetlenir.
+    #: Birim metni deterministik olarak ``note_map_input_chars`` bütçesine
+    #: sığdırıldığı için LLM çağrı sayısı gerçekten sınırlı kalır.
+    offline_note_max_map_units: int = Field(default=12, ge=1)
 
     # -------------------------------------------------------- dışa aktarma
     export_font_path: str | None = None

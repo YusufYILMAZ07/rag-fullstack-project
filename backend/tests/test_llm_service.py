@@ -79,3 +79,40 @@ async def test_stream_chat_maps_missing_model_404_with_pull_hint(settings) -> No
 
     assert "qwen2.5:3b" in excinfo.value.message
     assert "ollama pull" in excinfo.value.details["hint"]
+
+
+# ------------------------------------------------ senkron istek hata eşlemesi
+
+
+def _chat_transport(handler) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+async def test_chat_timeout_reports_actionable_message(settings) -> None:
+    """Zaman aşımı "Ollama ulaşılamadı" değil, çözüm öneren mesaj olmalı."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("model yanıtı gecikti", request=request)
+
+    async with _chat_transport(handler) as client:
+        with pytest.raises(UpstreamError) as excinfo:
+            await OllamaLlm(settings, client).chat([{"role": "user", "content": "Merhaba"}])
+
+    message = excinfo.value.message
+    assert "zaman aşımı" in message
+    assert "sayfa aralığı" in message
+    assert "Bulut LLM" in message
+    assert "ulaşılamadı" not in message
+    assert excinfo.value.details["timeout_seconds"] == settings.llm_request_timeout
+
+
+async def test_chat_connection_error_still_reports_ollama_down(settings) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("bağlantı reddedildi", request=request)
+
+    async with _chat_transport(handler) as client:
+        with pytest.raises(UpstreamError) as excinfo:
+            await OllamaLlm(settings, client).chat([{"role": "user", "content": "Merhaba"}])
+
+    assert "ulaşılamadı" in excinfo.value.message
+    assert "ollama serve" in excinfo.value.details["hint"]

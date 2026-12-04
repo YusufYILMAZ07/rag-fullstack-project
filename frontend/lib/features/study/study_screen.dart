@@ -7,13 +7,14 @@ import '../../providers/app_providers.dart';
 import '../../providers/sync_controller.dart';
 import '../common/widgets/empty_state.dart';
 import '../common/widgets/error_card.dart';
+import 'widgets/exam_analyzer_view.dart';
 import 'widgets/feynman_view.dart';
 import 'widgets/flashcard_view.dart';
 import 'widgets/quiz_view.dart';
 
-enum _StudyMode { cards, quiz, feynman }
+enum _StudyMode { cards, quiz, feynman, exam }
 
-/// Çalışma Merkezi: flashcard (SM-2), mini quiz ve Feynman sekmeleri.
+/// Çalışma Merkezi: flashcard (SM-2), mini quiz, Feynman ve çıkmış soru analizi.
 class StudyScreen extends ConsumerStatefulWidget {
   const StudyScreen({super.key});
 
@@ -107,6 +108,11 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                 icon: Icon(Icons.psychology_alt_outlined, size: 18),
                 label: Text('Feynman'),
               ),
+              ButtonSegment(
+                value: _StudyMode.exam,
+                icon: Icon(Icons.assignment_turned_in_outlined, size: 18),
+                label: Text('Sınav Analizi'),
+              ),
             ],
             selected: {_mode},
             onSelectionChanged: (selection) =>
@@ -118,7 +124,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Kart/soru önbelleği doluysa hata yalnızca üst şeritte gösterilir.
-              if (_mode != _StudyMode.feynman &&
+              if ((_mode == _StudyMode.cards || _mode == _StudyMode.quiz) &&
                   (cardsAsync.hasError || quizAsync.hasError) &&
                   (cards.isNotEmpty || questions.isNotEmpty))
                 Padding(
@@ -136,6 +142,8 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
               Expanded(
                 child: _mode == _StudyMode.feynman
                     ? FeynmanView(courseId: course.id)
+                    : _mode == _StudyMode.exam
+                    ? ExamAnalyzerView(courseId: course.id)
                     : (cardsAsync.hasError || quizAsync.hasError) &&
                           cards.isEmpty &&
                           questions.isEmpty

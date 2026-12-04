@@ -49,6 +49,8 @@ class FakeNoteService:
         focus,
         document_ids=None,
         title=None,
+        page_start=None,
+        page_end=None,
         on_progress=None,
         on_token=None,
     ) -> GeneratedNote:
@@ -60,6 +62,8 @@ class FakeNoteService:
                 "focus": focus,
                 "document_ids": document_ids,
                 "title": title,
+                "page_start": page_start,
+                "page_end": page_end,
                 "streamed": on_token is not None,
             }
         )
@@ -394,6 +398,8 @@ async def test_note_stream_client_disconnect_cancels_worker(
             focus,
             document_ids=None,
             title=None,
+            page_start=None,
+            page_end=None,
             on_progress=None,
             on_token=None,
         ) -> GeneratedNote:

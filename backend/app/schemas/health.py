@@ -35,3 +35,5 @@ class HealthReport(ApiModel):
     models: ModelHealth
     components: list[ComponentHealth] = Field(default_factory=list)
     settings: dict[str, Any] = Field(default_factory=dict)
+    #: Edge–Cloud yönlendirme sayacı (yerel/bulut oranı, yedek, gecikme).
+    telemetry: dict[str, Any] = Field(default_factory=dict)

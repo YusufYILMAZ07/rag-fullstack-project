@@ -121,6 +121,11 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> {
   };
 
   String get _modeHint => switch (_mode) {
+    'smart' =>
+      'Akıllı (Edge–Cloud): kısa soru-cevap internet olsa bile cihazda (Ollama) '
+          'çalışır — sıfır maliyet, maksimum gizlilik. Uzun not/Feynman/quiz '
+          'sentezi bulut anahtarı varsa buluta gider, hata olursa otomatik '
+          'yerele düşer.',
     'auto' =>
       'Hibrit: önce bulut denenir; anahtar yoksa veya bulut hata verirse '
           'soru otomatik olarak yerel Ollama modeline düşer.',
@@ -367,9 +372,10 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> {
                   theme,
                   Icons.hub_outlined,
                   'AI Motoru',
-                  'Hibrit mod bulutu dener, başarısız olursa yerel modele '
-                      'düşer. Anahtar yalnızca sunucuda saklanır ve maskeli '
-                      'gösterilir.',
+                  'Akıllı mod karmaşıklığa göre yönlendirir: kısa işler cihazda, '
+                      'uzun sentez bulutta. Hibrit mod ise bulutu dener, '
+                      'başarısız olursa yerel modele düşer. Anahtar yalnızca '
+                      'sunucuda saklanır ve maskeli gösterilir.',
                 ),
                 const SizedBox(height: 12),
                 if (_loadingLlm)
@@ -429,6 +435,11 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> {
       children: [
         SegmentedButton<String>(
           segments: const [
+            ButtonSegment(
+              value: 'smart',
+              label: Text('Akıllı'),
+              icon: Icon(Icons.bolt_rounded, size: 16),
+            ),
             ButtonSegment(
               value: 'auto',
               label: Text('Hibrit'),

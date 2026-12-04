@@ -33,6 +33,10 @@ class NoteGeneratorDialog extends ConsumerStatefulWidget {
 class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
   final TextEditingController _title = TextEditingController();
 
+  /// Opsiyonel sayfa aralığı (1 tabanlı). Boş bırakılırsa tüm sayfalar işlenir.
+  final TextEditingController _pageStart = TextEditingController();
+  final TextEditingController _pageEnd = TextEditingController();
+
   /// Canlı SSE önizlemesi ayrı bir `ValueNotifier`'da tutulur: her token tüm
   /// diyaloğu değil yalnızca `ValueListenableBuilder` ile önizleme alanını
   /// yeniden çizer (yüzlerce token'da kare düşmesini engeller).
@@ -60,11 +64,45 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
   void dispose() {
     _subscription?.cancel();
     _title.dispose();
+    _pageStart.dispose();
+    _pageEnd.dispose();
     _buffer.dispose();
     super.dispose();
   }
 
+  /// Sayfa alanlarını doğrular; hata varsa kullanıcıya gösterilecek metni döner.
+  String? _pageRangeError() {
+    final rawStart = _pageStart.text.trim();
+    final rawEnd = _pageEnd.text.trim();
+    if (rawStart.isEmpty && rawEnd.isEmpty) {
+      return null;
+    }
+    final start = rawStart.isEmpty ? null : int.tryParse(rawStart);
+    final end = rawEnd.isEmpty ? null : int.tryParse(rawEnd);
+    if ((rawStart.isNotEmpty && start == null) ||
+        (rawEnd.isNotEmpty && end == null)) {
+      return 'Sayfa numaraları yalnızca rakam olmalı.';
+    }
+    if ((start != null && start < 1) || (end != null && end < 1)) {
+      return 'Sayfa numarası 1 veya daha büyük olmalı.';
+    }
+    if (start != null && end != null && end < start) {
+      return 'Bitiş sayfası başlangıçtan küçük olamaz.';
+    }
+    return null;
+  }
+
   void _start() {
+    final rangeError = _pageRangeError();
+    if (rangeError != null) {
+      setState(() {
+        _error = rangeError;
+        _generating = false;
+      });
+      return;
+    }
+    final start = int.tryParse(_pageStart.text.trim());
+    final end = int.tryParse(_pageEnd.text.trim());
     setState(() {
       _generating = true;
       _done = false;
@@ -88,6 +126,8 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
           ? null
           : _selectedDocuments.toList(growable: false),
       save: _save,
+      pageStart: start,
+      pageEnd: end,
     );
     _subscription = ref
         .read(noteRepositoryProvider)
@@ -471,6 +511,8 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
             hintText: 'Boş bırakılırsa ders adından üretilir',
           ),
         ),
+        const SizedBox(height: 14),
+        _buildPageRange(theme),
         const SizedBox(height: 6),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -480,6 +522,58 @@ class _NoteGeneratorDialogState extends ConsumerState<NoteGeneratorDialog> {
           subtitle: const Text(
             'Kapatırsanız yalnızca önizleme gösterilir, listeye eklenmez.',
           ),
+        ),
+      ],
+    );
+  }
+
+  /// Opsiyonel sayfa aralığı alanları.
+  ///
+  /// Dev kitaplarda (400+ sayfa) çevrimdışı üretim tüm belgeyi özetlemeye
+  /// çalışıp zaman aşımına uğrayabiliyordu; aralık verilerek yalnızca istenen
+  /// bölüm işlenir. Boş bırakılırsa sunucu tüm sayfaları kullanır.
+  Widget _buildPageRange(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Sayfa Aralığı (Başlangıç – Bitiş)', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const Key('note-page-start'),
+                controller: _pageStart,
+                enabled: !_generating,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Başlangıç',
+                  hintText: 'örn. 12',
+                  prefixIcon: Icon(Icons.first_page_rounded),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                key: const Key('note-page-end'),
+                controller: _pageEnd,
+                enabled: !_generating,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Bitiş',
+                  hintText: 'örn. 48',
+                  prefixIcon: Icon(Icons.last_page_rounded),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Boş bırakılırsa tüm sayfalar kullanılır. Çevrimdışı modda uzun '
+          'kitaplarda aralık seçmek zaman aşımını önler.',
+          style: theme.textTheme.labelSmall,
         ),
       ],
     );

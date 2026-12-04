@@ -14,6 +14,7 @@ from .rag.embeddings import OllamaEmbedder
 from .rag.qa import QaService
 from .rag.retriever import HybridRetriever
 from .rag.vector_store import VectorStore
+from .services.exam_service import ExamService
 from .services.export_service import ExportService
 from .services.feynman_service import FeynmanService
 from .services.ingest_service import IngestService
@@ -72,6 +73,12 @@ def get_feynman_service() -> FeynmanService:
     return FeynmanService(get_settings(), get_retriever(), get_llm())
 
 
+@lru_cache(maxsize=1)
+def get_exam_service() -> ExamService:
+    """Çıkmış soru eşleştirici: yalnızca hibrit getirim (LLM çağrısı yok)."""
+    return ExamService(get_settings(), get_retriever())
+
+
 
 @lru_cache(maxsize=1)
 def get_ingest_service() -> IngestService:
@@ -101,6 +108,7 @@ _FACTORIES = (
     get_note_service,
     get_study_service,
     get_feynman_service,
+    get_exam_service,
     get_ingest_service,
     get_export_service,
     get_progress_hub,

@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, computed_field, field_validator
 
 from ..core.config import CLOUD_PROVIDERS
 from .common import ApiModel
 
-LlmMode = Literal["auto", "cloud", "offline"]
+LlmMode = Literal["smart", "auto", "cloud", "offline"]
 
 
 class LlmSettingsRead(ApiModel):
@@ -95,3 +95,33 @@ class LlmRouteRead(ApiModel):
     model: str
     fallback_used: bool = False
     fallback_reason: str = ""
+    #: ``smart`` modda yönlendirme gerekçesi (ör. "smart: kısa istek → yerel").
+    policy: str = ""
+
+
+class RouteTelemetryRead(ApiModel):
+    """``GET /settings/telemetry`` — Edge–Cloud dağılımı (sır içermez)."""
+
+    local_calls: int = 0
+    cloud_calls: int = 0
+    fallback_calls: int = 0
+    total_calls: int = 0
+    local_ratio_pct: float = 0.0
+    cloud_ratio_pct: float = 0.0
+    avg_local_ms: int = 0
+    avg_cloud_ms: int = 0
+    last_engine: str = ""
+    last_policy: str = ""
+    mode: LlmMode = "auto"
+    cloud_enabled: bool = False
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def privacy_label(self) -> str:
+        """Arayüzde gösterilecek tek satırlık gizlilik özeti."""
+        if self.total_calls == 0:
+            return "Henüz LLM çağrısı yapılmadı."
+        return (
+            f"Çağrıların %{self.local_ratio_pct:g} kadarı cihazda (yerel) kaldı; "
+            f"{self.fallback_calls} yedek geçiş yapıldı."
+        )
