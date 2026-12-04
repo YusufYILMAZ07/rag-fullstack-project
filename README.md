@@ -11,8 +11,9 @@
 > Ollama modeline düşer.
 
 **Durum:** Adım 4/4 tamamlandı — backend `/api` sözleşmesi (ders, belge, not, sohbet,
-çalışma, **hibrit LLM ayarları**), Flutter + `drift` tabanlı **offline-first** istemci
-(uygulama içi **AI motoru ayarları** + yanıtı üreten motoru gösteren **canlı rozetler**) ve
+çalışma, **Feynman değerlendirmesi**, **hibrit LLM ayarları**), Flutter + `drift` tabanlı
+**offline-first** istemci (uygulama içi **AI motoru ayarları** + yanıtı üreten motoru
+gösteren **canlı rozetler**) ve
 **RAG benchmark paketi** (sentetik Türkçe korpus, getirim + uçtan uca yanıt/atıf ölçümü, tez
 tabloları) hazır. Ölçüm raporu: [`docs/benchmark_report.md`](docs/benchmark_report.md).
 
@@ -31,8 +32,9 @@ tabloları) hazır. Ölçüm raporu: [`docs/benchmark_report.md`](docs/benchmark
 | Frontend'de RAG ekranı, streaming ve offline önbellek yok | SSE olay sözleşmesi (`meta`/`citations`/`token`/`done`) + Flutter `drift` (Adım 3) |
 
 **Ek olarak:** hibrit getirim (vektör + BM25, Reciprocal Rank Fusion), kaynak atıflı yanıt
-zorunluluğu, `[DosyaAdı.pdf, s. 12]` biçimli deterministik kaynak listesi, SM-2 aralıklı tekrar
-ve JSON doğrulamalı flashcard/quiz üretimi.
+zorunluluğu, `[DosyaAdı.pdf, s. 12]` biçimli deterministik kaynak listesi, SM-2 aralıklı tekrar,
+JSON doğrulamalı flashcard/quiz üretimi ve **Feynman aktif öğrenme** (anlatımı puanlama,
+eksik nokta + kavram yanılgısı tespiti, Sokratik takip sorusu).
 
 ---
 
@@ -90,12 +92,12 @@ offline-ders-notu/
 │   │   ├── deps.py                  # servis kayıt defteri (Depends için)
 │   │   ├── core/                    # config, logging, errors, http, utils, enums, sse
 │   │   ├── db/                      # base, types (UTC), models, session (WAL/FK)
-│   │   ├── schemas/                 # course, document, note, chat, flashcard, health
+│   │   ├── schemas/                 # course, document, note, chat, flashcard, feynman, health
 │   │   ├── rag/                     # chunking, embeddings, vector_store, bm25,
 │   │   │                            # retriever (RRF), prompts, qa
 │   │   ├── services/                # pdf, ocr, text, ingest, llm, ollama,
-│   │   │                            # note (map-reduce), study, srs, export, health
-│   │   ├── routers/                 # health + courses/documents/notes/chat/study
+│   │   │                            # note (map-reduce), study, srs, feynman, export, health
+│   │   ├── routers/                 # health + courses/documents/notes/chat/study/feynman
 │   │   └── assets/fonts/            # PDF export için DejaVuSans (setup indirir)
 │   ├── scripts/
 │   │   └── smoke_offline.py         # uçtan uca duman testi (PDF → RAG → export)
@@ -103,19 +105,19 @@ offline-ders-notu/
 │   │   ├── dataset/                 # 3 sentetik PDF (15 sayfa) + 25 soruluk altın küme
 │   │   ├── results/                 # retrieval.json, e2e.json (mock koşusu)
 │   │   └── generate_report.py       # docs/benchmark_report.md + .tex (+ --charts → PNG)
-│   └── tests/                       # 23 test dosyası (SSE dahil), 229 test (~12 sn)
+│   └── tests/                       # 25 test dosyası (SSE dahil), 254 test (~11 sn)
 ├── frontend/                        # Flutter istemcisi (Adım 3 — hazır)
 │   ├── lib/
 │   │   ├── core/                    # config (API_BASE_URL + ayar), M3 tema, SSE, SM-2
 │   │   ├── data/
-│   │   │   ├── local/app_database.dart  # drift şeması: 7 tablo + kuyruk + sorgular
+│   │   │   ├── local/app_database.dart  # drift şeması: 8 tablo + kuyruk + sorgular
 │   │   │   ├── remote/api_client.dart   # /health + tüm /api uçları, SSE akışları
-│   │   │   ├── models.dart              # arayüz modelleri (ders, not, kart, atıf…)
-│   │   │   └── repositories/            # offline-first ders/belge/not/sohbet/çalışma
+│   │   │   ├── models.dart              # arayüz modelleri (ders, not, kart, atıf, Feynman…)
+│   │   │   └── repositories/            # offline-first ders/belge/not/sohbet/çalışma/Feynman
 │   │   ├── providers/               # Riverpod sağlayıcıları + senkron kontrolcüsü
 │   │   ├── features/                # shell, courses, documents, notes, chat, study
 │   │   └── main.dart
-│   └── test/                        # SSE ayrıştırma, offline kuyruk, API istemcisi
+│   └── test/                        # SSE ayrıştırma, offline kuyruk, API istemcisi, Feynman
 ├── docs/                            # tez çıktıları: benchmark raporu + LaTeX tablolar
 └── data/                            # git dışı: app.db, chroma/, bm25/, uploads/
 ```
@@ -282,6 +284,9 @@ curl -X POST http://127.0.0.1:8000/api/settings/llm/test  # anahtarı doğrular,
 | `GET` | `/api/courses/{id}/flashcards` | Dersin tüm kartları |
 | `GET` | `/api/courses/{id}/quiz?limit=` | SQLite'a kaydedilmiş quiz soruları (yeni → eski, `limit` 1–100) |
 | `POST` | `/api/flashcards/{id}/review` | `srs.review` (SM-2 kalite 0–5) |
+| `POST` | `/api/courses/{id}/feynman/evaluate` | `FeynmanService.evaluate`: anlatımı ders materyaline göre puanlar (0–100 + `mastery`), eksik nokta/kavram yanılgısı çıkarır, `201` + kayıt |
+| `GET` | `/api/courses/{id}/feynman/history?limit=` | Dersin değerlendirmeleri (yeni → eski, `limit` 1–100) |
+| `DELETE` | `/api/feynman/{id}` | Kaydı siler (`204`; yoksa `404`) |
 | `GET/PUT/DELETE` | `/api/settings/llm` | Hibrit LLM ayarları (anahtar maskeli; `PUT` anında etkin, `DELETE` `.env`'e döner) |
 | `GET` | `/api/settings/llm/route` | Son isteğin gerçek rotası (`engine`, `provider`, `model`, `fallback_used`, `fallback_reason`) |
 | `POST` | `/api/settings/llm/test` | Bulut anahtarını doğrular, erişilebilen modelleri listeler (anahtar sızdırmaz) |
@@ -359,7 +364,7 @@ sınır 50 MB'tır. 8 GB cihazda takas baskısı oluşmaz.
 | Ayar | `core/config/app_config.dart` | `--dart-define=API_BASE_URL`; varsayılan Android emülatörü `10.0.2.2:8000`, macOS/iOS/masaüstü `127.0.0.1:8000`; adres `SharedPreferences`'tan değiştirilebilir |
 | Tema | `core/theme/app_theme.dart` | Material 3 aydınlık + karanlık tema; seçim kalıcı (`ThemeMode.system` dahil) |
 | SSE | `core/network/sse_client.dart` | `event:`/`data:` satırlarını, çok satırlı veriyi, parçalı gelen UTF-8'i ve `: ping` heartbeat'ini ayrıştırır; abonelik iptalinde bağlantıyı kapatır |
-| Yerel DB | `data/local/app_database.dart` | 7 tablo: ders, belge, not, sohbet, flashcard, quiz + `PendingReviews` kuyruğu; ders sayaçları tek sorguda |
+| Yerel DB | `data/local/app_database.dart` | 8 tablo: ders, belge, not, sohbet, flashcard, quiz, Feynman geçmişi + `PendingReviews` kuyruğu; ders sayaçları tek sorguda |
 | API | `data/remote/api_client.dart` | `/health`, `/health/live`, tüm `/api` uçları ve `GET/PUT/DELETE /api/settings/llm` + `POST …/test`; SSE açan akış metotları; RFC 5987 dosya adı çözümü |
 | Depo | `data/repositories/` | Ders/belge/not/sohbet/çalışma için offline-first okuma + upsert; çevrimdışıyken Markdown'ı yerelden üretme |
 | Durum | `providers/` | Riverpod sağlayıcıları; `SyncController` 20 sn'de bir `/health/live` yoklar, çevrimiçi olunca kuyruğu boşaltır |
@@ -372,9 +377,24 @@ yerel karta yazar ve satırı kuyruktan siler. Kart silinmişse (404) satır dü
 
 **Ekranlar.** `NavigationRail` (≥900 px) / `NavigationBar` (mobil) kabuğu altında
 beş modül: Derslerim + sistem sağlığı, PDF belgeleri + canlı indeksleme,
-Map-Reduce notları + md/pdf dışa aktarma, atıflı RAG sohbeti, flashcard + quiz.
-Eski prototipin `/api/v1/upload-pdf`, `/api/v1/courses`, `/api/v1/study-notes`
-çağrıları tamamen kaldırıldı; istemci yalnızca yeni `/api` sözleşmesini kullanır.
+Map-Reduce notları + md/pdf dışa aktarma, atıflı RAG sohbeti, çalışma
+(flashcard + quiz + Feynman). Eski prototipin `/api/v1/upload-pdf`, `/api/v1/courses`,
+`/api/v1/study-notes` çağrıları tamamen kaldırıldı; istemci yalnızca yeni `/api`
+sözleşmesini kullanır.
+
+**Feynman aktif öğrenme sekmesi.** Çalışma ekranının üçüncü sekmesi, öğrencinin
+konuyu kendi cümleleriyle anlatıp puan aldığı akıştır:
+`POST /api/courses/{id}/feynman/evaluate` → puan göstergesi (0–100), ustalık
+rozeti (`Başlangıç` · `Gelişiyor` · `İyi` · `Ustalaştı`; geçme eşiği 65), eksik
+noktalar, kavram yanılgısı kartları (şiddet: Düşük/Orta/Yüksek + doğrusu), Sokratik
+takip sorusu
+ve `CitationCard` kanıtları. Puanlama **yalnızca sunucuda** yapılır (ders
+materyalinden getirim gerekir); geçmiş ise `LocalFeynmanSessions` tablosunda
+önbelleklenir, listeden açılır ve silinebilir. `FeynmanRepository.refresh`
+sunucu geçmişini upsert edip dönen kimlikler dışındaki satırları budar (başka
+cihazda silinen kayıtlar düşer); silmede API `404` dönse bile yerel satır
+temizlenir. Çevrimdışıyken değerlendirme düğmesi yerine açıklayıcı uyarı
+gösterilir, geçmiş çevrimdışı okunur.
 
 ### AI motoru ayarları (uygulama içinden, yeniden başlatmadan)
 
@@ -440,6 +460,7 @@ ChromaDB + BM25 hibrit getirimi, Map-Reduce not üretimi, dışa aktarma, `/heal
 | `notes` | `POST /notes`, `POST /notes/stream`, `GET /notes`, `GET/DELETE /notes/{id}`, `GET /notes/{id}/export` | Map-Reduce üretim, SSE aşamaları, md/pdf indirme | ✅ |
 | `chat` | `POST /chat/ask`, `POST /chat/ask/stream`, `GET/DELETE /courses/{id}/chat/history` | Atıflı yanıt + SQLite geçmiş | ✅ |
 | `study` | `POST /study/generate`, `GET /study/due`, `GET /courses/{id}/flashcards`, `GET /courses/{id}/quiz`, `POST /flashcards/{id}/review` | JSON temizleme + 1 retry, SM-2 takvimi | ✅ |
+| `feynman` | `POST /courses/{id}/feynman/evaluate`, `GET /courses/{id}/feynman/history`, `DELETE /feynman/{id}` | Kavram yanılgısı tespiti, JSON temizleme + 1 retry, geçmiş kaydı | ✅ |
 
 **Geriye dönük uyumluluk yok.** Eski prototipin `/api/v1/...` yolları için uyumluluk
 katmanı eklenmedi; Flutter istemcisi Adım 3'te doğrudan yeni `/api` sözleşmesine
@@ -453,16 +474,18 @@ taşınacak, böylece iki ayrı sözleşme bakım yükü oluşmaz.
 | Belgeler | Çoklu PDF yükleme (`file_picker`), 409 SHA-256 mükerrer uyarısı, `/documents/{id}/status` SSE ile canlı ilerleme (yüzde + aşama + sunucu mesajı), terminal olayda sunucu verisini yeniden çekme, hata + **Tekrar dene**, belge silme |
 | Notlar | Cornell / sınav özeti / detaylı format + odak seçimi, `/notes/stream` SSE aşamaları ve canlı Markdown önizlemesi, motor rozeti + fallback bildirimi, offline okuma, md/pdf dışa aktarma |
 | Sohbet | `/chat/ask/stream` ile kelime kelime yanıt, genişletilebilir atıf kartları (`[Dosya.pdf, s. X]` + alıntı), yanıtı üreten motoru gösteren canlı rozet, yerel geçmiş ve temizleme |
-| Çalışma | `/study/generate` + `GET /courses/{id}/quiz`, dönen flashcard + 4 SM-2 puanı, 4 şıklı quiz, anında vurgu/açıklama ve skor özeti |
+| Çalışma | `/study/generate` + `GET /courses/{id}/quiz`, dönen flashcard + 4 SM-2 puanı, 4 şıklı quiz, anında vurgu/açıklama ve skor özeti; **Feynman** sekmesinde anlatım puanlama, eksik nokta/kavram yanılgısı kartları, Sokratik takip sorusu ve yerel geçmiş |
 
-`drift` şeması 7 tablo + `PendingReviews` kuyruğu içerir; çevrimdışı çözülen
+`drift` şeması 8 tablo + `PendingReviews` kuyruğu içerir; çevrimdışı çözülen
 puanlar bağlantı gelince otomatik gönderilir. SSE istemcisi `event:`/`data:`
 çerçevesini, `: ping` heartbeat'ini ve parçalı UTF-8'i yönetir. Testler:
 `sse_client_test.dart` (ayrıştırma/iptal/hata), `offline_sync_test.dart`
 (bellek içi drift + kuyruk senkronu), `api_client_test.dart` (mock HTTP),
 `llm_settings_test.dart` (ayar/model ayrıştırma, anahtar sızdırmama, `POST /test`),
-`engine_badge_test.dart` (motor/fallback rozetleri) ve `document_tile_test.dart`
-(canlı ilerleme, terminal olayda tek yenileme, hata + tekrar dene).
+`engine_badge_test.dart` (motor/fallback rozetleri), `document_tile_test.dart`
+(canlı ilerleme, terminal olayda tek yenileme, hata + tekrar dene) ve
+`feynman_test.dart` (JSON/rozet eşlemesi, önbellek + budama, 404 toleranslı
+silme, sonuç/geçmiş arayüzü ve çevrimdışı engel).
 
 **Adım 4 (tamamlandı).** `backend/benchmarks/` altında **tamamen çevrimdışı** ve
 deterministik ölçüm paketi:
@@ -484,7 +507,7 @@ başarım iddiası için `--live` koşusu gerekir.
 
 ## 9. Test ve ölçüm planı
 
-**Otomatik testler (backend 229 + Flutter 57 = 286 test).**
+**Otomatik testler (backend 254 + Flutter 73 = 327 test).**
 
 GitHub Actions hattı `.github/workflows/ci.yml` içinde tanımlıdır ve `main` dalına
 her `push` ile her `pull_request` üzerinde **iki paralel iş** koşar; adımlar aşağıdaki
@@ -499,7 +522,7 @@ Durum rozeti bu dosyanın en üstünde; ayrıntılı günlükler **Actions → C
 
 ```bash
 cd backend
-.venv/bin/python -m pytest -q -k "not smoke"            # 229 birim + API testi (~12 sn)
+.venv/bin/python -m pytest -q -k "not smoke"            # 254 birim + API testi (~9 sn)
 .venv/bin/ruff check app tests scripts benchmarks        # lint kapısı
 .venv/bin/python scripts/smoke_offline.py                # PDF → Chroma → getirim → export
 APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + yerel LLM
@@ -512,7 +535,7 @@ APP_LLM_MODEL=llama3 .venv/bin/python scripts/smoke_offline.py --with-llm  # + y
 cd ../frontend
 flutter pub get
 flutter analyze                                          # No issues found!
-flutter test                                             # 57 test: SSE, offline kuyruk, API, LLM ayarları, rozetler, belge ilerlemesi
+flutter test                                             # 73 test: SSE, offline kuyruk, API, LLM ayarları, rozetler, belge ilerlemesi, Feynman
 ```
 
 Kapsam: metin normalizasyonu, sayfa bazlı parçalama, Türkçe BM25 kök/stopword davranışı,
@@ -522,7 +545,9 @@ PDF çıkarımı ve OCR baypası, `ValidationAppError` eşlemesi, atıf normaliz
 `/health` sözleşmesi, Step 1 performans ayarları, ders/belge uçlarının silme ve mükerrer
 denetimi, not üretiminin SSE aşamaları + md/pdf dışa aktarma, sohbet atıfları ve geçmişi,
 SM-2 tekrar takvimi, çalışma seti üretiminde bozuk JSON retry davranışı ve
-`GET /api/courses/{id}/quiz` okuma ucu (limit/404/boş liste).
+`GET /api/courses/{id}/quiz` okuma ucu (limit/404/boş liste), Feynman
+değerlendirmesinde puan→ustalık eşlemesi, kavram yanılgısı/eksik nokta
+normalizasyonu, geçmiş listesi (limit/404) ve silme (`204`/`404`).
 
 Flutter tarafında (`frontend/test/`): SSE çerçevesi (çok satırlı `data`, `: ping`
 heartbeat, keyfi parça sınırları, CRLF, HTTP hata zarfı, abonelik iptali,
@@ -538,6 +563,12 @@ Hibrit motor tarafında `LlmSettings`/`HealthStatus` ayrıştırma ve varsayıla
 gönderilir, yanıtta asla ham anahtar yok), motor/fallback rozetlerinin metin ve
 renkleri ile belge kartının canlı yüzdesi, terminal olayda **tek** sunucu yenilemesi,
 mükerrer terminal olayının yutulması ve hata sonrası **Tekrar dene** akışı test edilir.
+Feynman sekmesi için `feynman_test.dart`: yanıt JSON'unun tam ayrıştırılması ve
+puan→ustalık eşlemesi (85/65/40 eşikleri), değerlendirmenin yerel önbelleğe
+yazılması, `refresh` sonrası upsert + budama, çevrimdışı değerlendirmenin
+reddedilip geçmişin yine okunması, silmede `404` toleransı ve `5xx` yayılımı,
+ayrıca sonuç ekranında puan/eksik nokta/yanılgı/Sokratik soru/atıf ve geçmiş
+kartlarının çizilmesi doğrulanır.
 
 **Getirim benchmark'ı (`backend/benchmarks/benchmark_retrieval.py`).** 25 soruluk, elle
 etiketlenmiş Türkçe altın küme (soru + beklenen dosya/sayfa) ve 3 sentetik ders PDF'i
@@ -597,9 +628,10 @@ kullanımı `vm_stat`/`memory_pressure` ile ayrıca izlenmelidir.
   sağlayıcıya gönderilir. `offline` modda dış ağa hiç çıkılmaz ve veri cihazdan ayrılmaz.
   API anahtarı yalnızca `data/llm_settings.json` içinde `0o600` izinlerle saklanır,
   yanıtlarda/günlüklerde maskelenir.
-- Flutter istemcisinde not üretimi, PDF indeksleme, RAG sohbeti ve çalışma seti
-  üretimi **sunucu + Ollama** gerektirir; çevrimdışıyken bu işlemler kapalıdır ama
-  kayıtlı notlar, sohbet geçmişi, flashcard ve quiz tamamen yerelden çalışır.
+- Flutter istemcisinde not üretimi, PDF indeksleme, RAG sohbeti, çalışma seti
+  üretimi ve **Feynman puanlaması** **sunucu + Ollama** gerektirir; çevrimdışıyken bu
+  işlemler kapalıdır ama kayıtlı notlar, sohbet geçmişi, flashcard, quiz ve Feynman
+  geçmişi tamamen yerelden çalışır.
   Çevrimdışı çözülen SM-2 puanları kuyrukta bekler ve bağlantı gelince gönderilir.
 - Kalıcı veriler `APP_DATA_DIR` altında toplanır (`app.db`, `chroma/`, `uploads/`);
   Flutter yerel kopyası cihazdaki `drift` SQLite dosyasındadır.

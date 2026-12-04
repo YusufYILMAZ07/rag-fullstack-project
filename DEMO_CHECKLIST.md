@@ -72,8 +72,13 @@ ollama pull qwen2.5:3b
 - [ ] **Çalışma** → mevcut kartlarda 4 SM-2 puanından birini ver
       (**internet kapalı**, puan yerelde uygulanır).
 - [ ] **Mini Quiz** sekmesinde bir soruyu yanıtla; açıklama ve skor görünsün.
-- [ ] Söylenecek cümle: *"Tekrar takvimi cihazda SM-2 ile güncelleniyor;
-      sunucu yokken de çalışır, puan kuyruğa yazılır."*
+- [ ] **Feynman** sekmesinde bir konuyu 2–3 cümleyle anlat → puan, ustalık rozeti,
+      eksik nokta ve kavram yanılgısı kartları gelsin (bu adım sunucu ister; bağlantı
+      **açıkken** göster). Sonra **bağlantıyı kapat** ve aynı sekmedeki geçmişi aç:
+      kayıt yerelden okunur, değerlendirme düğmesi yerine çevrimdışı uyarısı görünür.
+- [ ] Söylenecek cümle: *"Tekrar takvimi cihazda SM-2 ile güncelleniyor; puanlama
+      ders materyaline dayandığı için sunucuda yapılıyor, geçmiş ise cihazda
+      önbellekleniyor — sunucu yokken de çalışır."*
 
 ## 7) Yeniden açılışta SM-2 senkronu — 4:40–5:00
 

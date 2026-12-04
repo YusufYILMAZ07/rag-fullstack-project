@@ -98,6 +98,39 @@ class LocalQuizQuestions extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Feynman değerlendirme geçmişi: sunucunun ürettiği sonuç cihazda saklanır,
+/// böylece geçmiş çevrimdışıyken de okunur.
+@DataClassName('LocalFeynmanSession')
+class LocalFeynmanSessions extends Table {
+  TextColumn get id => text()();
+  TextColumn get courseId => text()();
+  TextColumn get topic => text()();
+  TextColumn get explanation => text()();
+  IntColumn get score => integer().withDefault(const Constant(0))();
+  TextColumn get mastery => text().withDefault(const Constant('beginner'))();
+  TextColumn get feedback => text().withDefault(const Constant(''))();
+
+  /// JSON dizileri: `["madde", ...]`, `[{misconception, correction, severity}]`,
+  /// `[{doc_id, file_name, page_number, ...}]`.
+  TextColumn get missingPointsJson => text().withDefault(const Constant('[]'))();
+  TextColumn get misconceptionsJson => text().withDefault(
+    const Constant('[]'),
+  )();
+  TextColumn get followUpQuestion => text().withDefault(const Constant(''))();
+  TextColumn get citationsJson => text().withDefault(const Constant('[]'))();
+  IntColumn get retrievedChunks => integer().withDefault(const Constant(0))();
+  TextColumn get model => text().withDefault(const Constant(''))();
+  TextColumn get engine => text().withDefault(const Constant(''))();
+  TextColumn get provider => text().withDefault(const Constant(''))();
+  BoolColumn get fallbackUsed => boolean().withDefault(const Constant(false))();
+  TextColumn get fallbackReason => text().withDefault(const Constant(''))();
+  IntColumn get latencyMs => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// Çevrimdışı çözülen kart puanlarının senkron kuyruğu.
 @DataClassName('PendingReview')
 class PendingReviews extends Table {
@@ -121,6 +154,7 @@ class PendingReviews extends Table {
     LocalChatMessages,
     LocalFlashcards,
     LocalQuizQuestions,
+    LocalFeynmanSessions,
     PendingReviews,
   ],
 )
@@ -131,7 +165,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'offline_notes'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -140,6 +174,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) {
         await m.addColumn(pendingReviews, pendingReviews.attempts);
         await m.addColumn(pendingReviews, pendingReviews.lastError);
+      }
+      if (from < 3) {
+        // Feynman geçmişi yeni tablo: mevcut ders/kart verisi korunur.
+        await m.createTable(localFeynmanSessions);
       }
     },
   );
@@ -218,6 +256,9 @@ class AppDatabase extends _$AppDatabase {
       )..where((t) => t.courseId.equals(courseId))).go();
       await (delete(
         localQuizQuestions,
+      )..where((t) => t.courseId.equals(courseId))).go();
+      await (delete(
+        localFeynmanSessions,
       )..where((t) => t.courseId.equals(courseId))).go();
       await (delete(localCourses)..where((t) => t.id.equals(courseId))).go();
     });
@@ -537,6 +578,58 @@ class AppDatabase extends _$AppDatabase {
     await batch((batch) {
       batch.insertAllOnConflictUpdate(localQuizQuestions, rows);
     });
+  }
+
+  // -------------------------------------------------------------------------
+  // Feynman değerlendirmeleri
+  // -------------------------------------------------------------------------
+
+  /// Dersin değerlendirme geçmişi (yeniden eskiye).
+  Stream<List<LocalFeynmanSession>> watchFeynmanSessions(String courseId) {
+    return (select(localFeynmanSessions)
+          ..where((t) => t.courseId.equals(courseId))
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+            (t) => OrderingTerm(expression: t.id, mode: OrderingMode.desc),
+          ]))
+        .watch();
+  }
+
+  Future<void> upsertFeynmanSessions(
+    List<LocalFeynmanSessionsCompanion> rows,
+  ) async {
+    if (rows.isEmpty) {
+      return;
+    }
+    await batch((batch) {
+      batch.insertAllOnConflictUpdate(localFeynmanSessions, rows);
+    });
+  }
+
+  /// Sunucuda artık bulunmayan kayıtları düşürür (başka cihazda silinenler).
+  Future<void> pruneFeynmanSessions(
+    String courseId,
+    Set<String> keepIds,
+  ) async {
+    final local = await (select(
+      localFeynmanSessions,
+    )..where((t) => t.courseId.equals(courseId))).get();
+    final stale = local
+        .where((row) => !keepIds.contains(row.id))
+        .map((row) => row.id)
+        .toList(growable: false);
+    if (stale.isNotEmpty) {
+      await (delete(
+        localFeynmanSessions,
+      )..where((t) => t.id.isIn(stale))).go();
+    }
+  }
+
+  Future<void> deleteFeynmanSessionLocal(String sessionId) async {
+    await (delete(
+      localFeynmanSessions,
+    )..where((t) => t.id.equals(sessionId))).go();
   }
 
   // -------------------------------------------------------------------------

@@ -2972,6 +2972,1061 @@ class LocalQuizQuestionsCompanion extends UpdateCompanion<LocalQuizQuestion> {
   }
 }
 
+class $LocalFeynmanSessionsTable extends LocalFeynmanSessions
+    with TableInfo<$LocalFeynmanSessionsTable, LocalFeynmanSession> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalFeynmanSessionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _courseIdMeta = const VerificationMeta(
+    'courseId',
+  );
+  @override
+  late final GeneratedColumn<String> courseId = GeneratedColumn<String>(
+    'course_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _topicMeta = const VerificationMeta('topic');
+  @override
+  late final GeneratedColumn<String> topic = GeneratedColumn<String>(
+    'topic',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _explanationMeta = const VerificationMeta(
+    'explanation',
+  );
+  @override
+  late final GeneratedColumn<String> explanation = GeneratedColumn<String>(
+    'explanation',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scoreMeta = const VerificationMeta('score');
+  @override
+  late final GeneratedColumn<int> score = GeneratedColumn<int>(
+    'score',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _masteryMeta = const VerificationMeta(
+    'mastery',
+  );
+  @override
+  late final GeneratedColumn<String> mastery = GeneratedColumn<String>(
+    'mastery',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('beginner'),
+  );
+  static const VerificationMeta _feedbackMeta = const VerificationMeta(
+    'feedback',
+  );
+  @override
+  late final GeneratedColumn<String> feedback = GeneratedColumn<String>(
+    'feedback',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _missingPointsJsonMeta = const VerificationMeta(
+    'missingPointsJson',
+  );
+  @override
+  late final GeneratedColumn<String> missingPointsJson =
+      GeneratedColumn<String>(
+        'missing_points_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      );
+  static const VerificationMeta _misconceptionsJsonMeta =
+      const VerificationMeta('misconceptionsJson');
+  @override
+  late final GeneratedColumn<String> misconceptionsJson =
+      GeneratedColumn<String>(
+        'misconceptions_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      );
+  static const VerificationMeta _followUpQuestionMeta = const VerificationMeta(
+    'followUpQuestion',
+  );
+  @override
+  late final GeneratedColumn<String> followUpQuestion = GeneratedColumn<String>(
+    'follow_up_question',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _citationsJsonMeta = const VerificationMeta(
+    'citationsJson',
+  );
+  @override
+  late final GeneratedColumn<String> citationsJson = GeneratedColumn<String>(
+    'citations_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _retrievedChunksMeta = const VerificationMeta(
+    'retrievedChunks',
+  );
+  @override
+  late final GeneratedColumn<int> retrievedChunks = GeneratedColumn<int>(
+    'retrieved_chunks',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _engineMeta = const VerificationMeta('engine');
+  @override
+  late final GeneratedColumn<String> engine = GeneratedColumn<String>(
+    'engine',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _providerMeta = const VerificationMeta(
+    'provider',
+  );
+  @override
+  late final GeneratedColumn<String> provider = GeneratedColumn<String>(
+    'provider',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _fallbackUsedMeta = const VerificationMeta(
+    'fallbackUsed',
+  );
+  @override
+  late final GeneratedColumn<bool> fallbackUsed = GeneratedColumn<bool>(
+    'fallback_used',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("fallback_used" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _fallbackReasonMeta = const VerificationMeta(
+    'fallbackReason',
+  );
+  @override
+  late final GeneratedColumn<String> fallbackReason = GeneratedColumn<String>(
+    'fallback_reason',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _latencyMsMeta = const VerificationMeta(
+    'latencyMs',
+  );
+  @override
+  late final GeneratedColumn<int> latencyMs = GeneratedColumn<int>(
+    'latency_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    courseId,
+    topic,
+    explanation,
+    score,
+    mastery,
+    feedback,
+    missingPointsJson,
+    misconceptionsJson,
+    followUpQuestion,
+    citationsJson,
+    retrievedChunks,
+    model,
+    engine,
+    provider,
+    fallbackUsed,
+    fallbackReason,
+    latencyMs,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_feynman_sessions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalFeynmanSession> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('course_id')) {
+      context.handle(
+        _courseIdMeta,
+        courseId.isAcceptableOrUnknown(data['course_id']!, _courseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_courseIdMeta);
+    }
+    if (data.containsKey('topic')) {
+      context.handle(
+        _topicMeta,
+        topic.isAcceptableOrUnknown(data['topic']!, _topicMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_topicMeta);
+    }
+    if (data.containsKey('explanation')) {
+      context.handle(
+        _explanationMeta,
+        explanation.isAcceptableOrUnknown(
+          data['explanation']!,
+          _explanationMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_explanationMeta);
+    }
+    if (data.containsKey('score')) {
+      context.handle(
+        _scoreMeta,
+        score.isAcceptableOrUnknown(data['score']!, _scoreMeta),
+      );
+    }
+    if (data.containsKey('mastery')) {
+      context.handle(
+        _masteryMeta,
+        mastery.isAcceptableOrUnknown(data['mastery']!, _masteryMeta),
+      );
+    }
+    if (data.containsKey('feedback')) {
+      context.handle(
+        _feedbackMeta,
+        feedback.isAcceptableOrUnknown(data['feedback']!, _feedbackMeta),
+      );
+    }
+    if (data.containsKey('missing_points_json')) {
+      context.handle(
+        _missingPointsJsonMeta,
+        missingPointsJson.isAcceptableOrUnknown(
+          data['missing_points_json']!,
+          _missingPointsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('misconceptions_json')) {
+      context.handle(
+        _misconceptionsJsonMeta,
+        misconceptionsJson.isAcceptableOrUnknown(
+          data['misconceptions_json']!,
+          _misconceptionsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('follow_up_question')) {
+      context.handle(
+        _followUpQuestionMeta,
+        followUpQuestion.isAcceptableOrUnknown(
+          data['follow_up_question']!,
+          _followUpQuestionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('citations_json')) {
+      context.handle(
+        _citationsJsonMeta,
+        citationsJson.isAcceptableOrUnknown(
+          data['citations_json']!,
+          _citationsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('retrieved_chunks')) {
+      context.handle(
+        _retrievedChunksMeta,
+        retrievedChunks.isAcceptableOrUnknown(
+          data['retrieved_chunks']!,
+          _retrievedChunksMeta,
+        ),
+      );
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    }
+    if (data.containsKey('engine')) {
+      context.handle(
+        _engineMeta,
+        engine.isAcceptableOrUnknown(data['engine']!, _engineMeta),
+      );
+    }
+    if (data.containsKey('provider')) {
+      context.handle(
+        _providerMeta,
+        provider.isAcceptableOrUnknown(data['provider']!, _providerMeta),
+      );
+    }
+    if (data.containsKey('fallback_used')) {
+      context.handle(
+        _fallbackUsedMeta,
+        fallbackUsed.isAcceptableOrUnknown(
+          data['fallback_used']!,
+          _fallbackUsedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fallback_reason')) {
+      context.handle(
+        _fallbackReasonMeta,
+        fallbackReason.isAcceptableOrUnknown(
+          data['fallback_reason']!,
+          _fallbackReasonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('latency_ms')) {
+      context.handle(
+        _latencyMsMeta,
+        latencyMs.isAcceptableOrUnknown(data['latency_ms']!, _latencyMsMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalFeynmanSession map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalFeynmanSession(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      courseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}course_id'],
+      )!,
+      topic: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}topic'],
+      )!,
+      explanation: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}explanation'],
+      )!,
+      score: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}score'],
+      )!,
+      mastery: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mastery'],
+      )!,
+      feedback: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}feedback'],
+      )!,
+      missingPointsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}missing_points_json'],
+      )!,
+      misconceptionsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}misconceptions_json'],
+      )!,
+      followUpQuestion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}follow_up_question'],
+      )!,
+      citationsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}citations_json'],
+      )!,
+      retrievedChunks: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}retrieved_chunks'],
+      )!,
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      )!,
+      engine: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}engine'],
+      )!,
+      provider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider'],
+      )!,
+      fallbackUsed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}fallback_used'],
+      )!,
+      fallbackReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fallback_reason'],
+      )!,
+      latencyMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}latency_ms'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalFeynmanSessionsTable createAlias(String alias) {
+    return $LocalFeynmanSessionsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalFeynmanSession extends DataClass
+    implements Insertable<LocalFeynmanSession> {
+  final String id;
+  final String courseId;
+  final String topic;
+  final String explanation;
+  final int score;
+  final String mastery;
+  final String feedback;
+
+  /// JSON dizileri: `["madde", ...]`, `[{misconception, correction, severity}]`,
+  /// `[{doc_id, file_name, page_number, ...}]`.
+  final String missingPointsJson;
+  final String misconceptionsJson;
+  final String followUpQuestion;
+  final String citationsJson;
+  final int retrievedChunks;
+  final String model;
+  final String engine;
+  final String provider;
+  final bool fallbackUsed;
+  final String fallbackReason;
+  final int latencyMs;
+  final DateTime createdAt;
+  const LocalFeynmanSession({
+    required this.id,
+    required this.courseId,
+    required this.topic,
+    required this.explanation,
+    required this.score,
+    required this.mastery,
+    required this.feedback,
+    required this.missingPointsJson,
+    required this.misconceptionsJson,
+    required this.followUpQuestion,
+    required this.citationsJson,
+    required this.retrievedChunks,
+    required this.model,
+    required this.engine,
+    required this.provider,
+    required this.fallbackUsed,
+    required this.fallbackReason,
+    required this.latencyMs,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['course_id'] = Variable<String>(courseId);
+    map['topic'] = Variable<String>(topic);
+    map['explanation'] = Variable<String>(explanation);
+    map['score'] = Variable<int>(score);
+    map['mastery'] = Variable<String>(mastery);
+    map['feedback'] = Variable<String>(feedback);
+    map['missing_points_json'] = Variable<String>(missingPointsJson);
+    map['misconceptions_json'] = Variable<String>(misconceptionsJson);
+    map['follow_up_question'] = Variable<String>(followUpQuestion);
+    map['citations_json'] = Variable<String>(citationsJson);
+    map['retrieved_chunks'] = Variable<int>(retrievedChunks);
+    map['model'] = Variable<String>(model);
+    map['engine'] = Variable<String>(engine);
+    map['provider'] = Variable<String>(provider);
+    map['fallback_used'] = Variable<bool>(fallbackUsed);
+    map['fallback_reason'] = Variable<String>(fallbackReason);
+    map['latency_ms'] = Variable<int>(latencyMs);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  LocalFeynmanSessionsCompanion toCompanion(bool nullToAbsent) {
+    return LocalFeynmanSessionsCompanion(
+      id: Value(id),
+      courseId: Value(courseId),
+      topic: Value(topic),
+      explanation: Value(explanation),
+      score: Value(score),
+      mastery: Value(mastery),
+      feedback: Value(feedback),
+      missingPointsJson: Value(missingPointsJson),
+      misconceptionsJson: Value(misconceptionsJson),
+      followUpQuestion: Value(followUpQuestion),
+      citationsJson: Value(citationsJson),
+      retrievedChunks: Value(retrievedChunks),
+      model: Value(model),
+      engine: Value(engine),
+      provider: Value(provider),
+      fallbackUsed: Value(fallbackUsed),
+      fallbackReason: Value(fallbackReason),
+      latencyMs: Value(latencyMs),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory LocalFeynmanSession.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalFeynmanSession(
+      id: serializer.fromJson<String>(json['id']),
+      courseId: serializer.fromJson<String>(json['courseId']),
+      topic: serializer.fromJson<String>(json['topic']),
+      explanation: serializer.fromJson<String>(json['explanation']),
+      score: serializer.fromJson<int>(json['score']),
+      mastery: serializer.fromJson<String>(json['mastery']),
+      feedback: serializer.fromJson<String>(json['feedback']),
+      missingPointsJson: serializer.fromJson<String>(json['missingPointsJson']),
+      misconceptionsJson: serializer.fromJson<String>(
+        json['misconceptionsJson'],
+      ),
+      followUpQuestion: serializer.fromJson<String>(json['followUpQuestion']),
+      citationsJson: serializer.fromJson<String>(json['citationsJson']),
+      retrievedChunks: serializer.fromJson<int>(json['retrievedChunks']),
+      model: serializer.fromJson<String>(json['model']),
+      engine: serializer.fromJson<String>(json['engine']),
+      provider: serializer.fromJson<String>(json['provider']),
+      fallbackUsed: serializer.fromJson<bool>(json['fallbackUsed']),
+      fallbackReason: serializer.fromJson<String>(json['fallbackReason']),
+      latencyMs: serializer.fromJson<int>(json['latencyMs']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'courseId': serializer.toJson<String>(courseId),
+      'topic': serializer.toJson<String>(topic),
+      'explanation': serializer.toJson<String>(explanation),
+      'score': serializer.toJson<int>(score),
+      'mastery': serializer.toJson<String>(mastery),
+      'feedback': serializer.toJson<String>(feedback),
+      'missingPointsJson': serializer.toJson<String>(missingPointsJson),
+      'misconceptionsJson': serializer.toJson<String>(misconceptionsJson),
+      'followUpQuestion': serializer.toJson<String>(followUpQuestion),
+      'citationsJson': serializer.toJson<String>(citationsJson),
+      'retrievedChunks': serializer.toJson<int>(retrievedChunks),
+      'model': serializer.toJson<String>(model),
+      'engine': serializer.toJson<String>(engine),
+      'provider': serializer.toJson<String>(provider),
+      'fallbackUsed': serializer.toJson<bool>(fallbackUsed),
+      'fallbackReason': serializer.toJson<String>(fallbackReason),
+      'latencyMs': serializer.toJson<int>(latencyMs),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  LocalFeynmanSession copyWith({
+    String? id,
+    String? courseId,
+    String? topic,
+    String? explanation,
+    int? score,
+    String? mastery,
+    String? feedback,
+    String? missingPointsJson,
+    String? misconceptionsJson,
+    String? followUpQuestion,
+    String? citationsJson,
+    int? retrievedChunks,
+    String? model,
+    String? engine,
+    String? provider,
+    bool? fallbackUsed,
+    String? fallbackReason,
+    int? latencyMs,
+    DateTime? createdAt,
+  }) => LocalFeynmanSession(
+    id: id ?? this.id,
+    courseId: courseId ?? this.courseId,
+    topic: topic ?? this.topic,
+    explanation: explanation ?? this.explanation,
+    score: score ?? this.score,
+    mastery: mastery ?? this.mastery,
+    feedback: feedback ?? this.feedback,
+    missingPointsJson: missingPointsJson ?? this.missingPointsJson,
+    misconceptionsJson: misconceptionsJson ?? this.misconceptionsJson,
+    followUpQuestion: followUpQuestion ?? this.followUpQuestion,
+    citationsJson: citationsJson ?? this.citationsJson,
+    retrievedChunks: retrievedChunks ?? this.retrievedChunks,
+    model: model ?? this.model,
+    engine: engine ?? this.engine,
+    provider: provider ?? this.provider,
+    fallbackUsed: fallbackUsed ?? this.fallbackUsed,
+    fallbackReason: fallbackReason ?? this.fallbackReason,
+    latencyMs: latencyMs ?? this.latencyMs,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  LocalFeynmanSession copyWithCompanion(LocalFeynmanSessionsCompanion data) {
+    return LocalFeynmanSession(
+      id: data.id.present ? data.id.value : this.id,
+      courseId: data.courseId.present ? data.courseId.value : this.courseId,
+      topic: data.topic.present ? data.topic.value : this.topic,
+      explanation: data.explanation.present
+          ? data.explanation.value
+          : this.explanation,
+      score: data.score.present ? data.score.value : this.score,
+      mastery: data.mastery.present ? data.mastery.value : this.mastery,
+      feedback: data.feedback.present ? data.feedback.value : this.feedback,
+      missingPointsJson: data.missingPointsJson.present
+          ? data.missingPointsJson.value
+          : this.missingPointsJson,
+      misconceptionsJson: data.misconceptionsJson.present
+          ? data.misconceptionsJson.value
+          : this.misconceptionsJson,
+      followUpQuestion: data.followUpQuestion.present
+          ? data.followUpQuestion.value
+          : this.followUpQuestion,
+      citationsJson: data.citationsJson.present
+          ? data.citationsJson.value
+          : this.citationsJson,
+      retrievedChunks: data.retrievedChunks.present
+          ? data.retrievedChunks.value
+          : this.retrievedChunks,
+      model: data.model.present ? data.model.value : this.model,
+      engine: data.engine.present ? data.engine.value : this.engine,
+      provider: data.provider.present ? data.provider.value : this.provider,
+      fallbackUsed: data.fallbackUsed.present
+          ? data.fallbackUsed.value
+          : this.fallbackUsed,
+      fallbackReason: data.fallbackReason.present
+          ? data.fallbackReason.value
+          : this.fallbackReason,
+      latencyMs: data.latencyMs.present ? data.latencyMs.value : this.latencyMs,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalFeynmanSession(')
+          ..write('id: $id, ')
+          ..write('courseId: $courseId, ')
+          ..write('topic: $topic, ')
+          ..write('explanation: $explanation, ')
+          ..write('score: $score, ')
+          ..write('mastery: $mastery, ')
+          ..write('feedback: $feedback, ')
+          ..write('missingPointsJson: $missingPointsJson, ')
+          ..write('misconceptionsJson: $misconceptionsJson, ')
+          ..write('followUpQuestion: $followUpQuestion, ')
+          ..write('citationsJson: $citationsJson, ')
+          ..write('retrievedChunks: $retrievedChunks, ')
+          ..write('model: $model, ')
+          ..write('engine: $engine, ')
+          ..write('provider: $provider, ')
+          ..write('fallbackUsed: $fallbackUsed, ')
+          ..write('fallbackReason: $fallbackReason, ')
+          ..write('latencyMs: $latencyMs, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    courseId,
+    topic,
+    explanation,
+    score,
+    mastery,
+    feedback,
+    missingPointsJson,
+    misconceptionsJson,
+    followUpQuestion,
+    citationsJson,
+    retrievedChunks,
+    model,
+    engine,
+    provider,
+    fallbackUsed,
+    fallbackReason,
+    latencyMs,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalFeynmanSession &&
+          other.id == this.id &&
+          other.courseId == this.courseId &&
+          other.topic == this.topic &&
+          other.explanation == this.explanation &&
+          other.score == this.score &&
+          other.mastery == this.mastery &&
+          other.feedback == this.feedback &&
+          other.missingPointsJson == this.missingPointsJson &&
+          other.misconceptionsJson == this.misconceptionsJson &&
+          other.followUpQuestion == this.followUpQuestion &&
+          other.citationsJson == this.citationsJson &&
+          other.retrievedChunks == this.retrievedChunks &&
+          other.model == this.model &&
+          other.engine == this.engine &&
+          other.provider == this.provider &&
+          other.fallbackUsed == this.fallbackUsed &&
+          other.fallbackReason == this.fallbackReason &&
+          other.latencyMs == this.latencyMs &&
+          other.createdAt == this.createdAt);
+}
+
+class LocalFeynmanSessionsCompanion
+    extends UpdateCompanion<LocalFeynmanSession> {
+  final Value<String> id;
+  final Value<String> courseId;
+  final Value<String> topic;
+  final Value<String> explanation;
+  final Value<int> score;
+  final Value<String> mastery;
+  final Value<String> feedback;
+  final Value<String> missingPointsJson;
+  final Value<String> misconceptionsJson;
+  final Value<String> followUpQuestion;
+  final Value<String> citationsJson;
+  final Value<int> retrievedChunks;
+  final Value<String> model;
+  final Value<String> engine;
+  final Value<String> provider;
+  final Value<bool> fallbackUsed;
+  final Value<String> fallbackReason;
+  final Value<int> latencyMs;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const LocalFeynmanSessionsCompanion({
+    this.id = const Value.absent(),
+    this.courseId = const Value.absent(),
+    this.topic = const Value.absent(),
+    this.explanation = const Value.absent(),
+    this.score = const Value.absent(),
+    this.mastery = const Value.absent(),
+    this.feedback = const Value.absent(),
+    this.missingPointsJson = const Value.absent(),
+    this.misconceptionsJson = const Value.absent(),
+    this.followUpQuestion = const Value.absent(),
+    this.citationsJson = const Value.absent(),
+    this.retrievedChunks = const Value.absent(),
+    this.model = const Value.absent(),
+    this.engine = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.fallbackUsed = const Value.absent(),
+    this.fallbackReason = const Value.absent(),
+    this.latencyMs = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalFeynmanSessionsCompanion.insert({
+    required String id,
+    required String courseId,
+    required String topic,
+    required String explanation,
+    this.score = const Value.absent(),
+    this.mastery = const Value.absent(),
+    this.feedback = const Value.absent(),
+    this.missingPointsJson = const Value.absent(),
+    this.misconceptionsJson = const Value.absent(),
+    this.followUpQuestion = const Value.absent(),
+    this.citationsJson = const Value.absent(),
+    this.retrievedChunks = const Value.absent(),
+    this.model = const Value.absent(),
+    this.engine = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.fallbackUsed = const Value.absent(),
+    this.fallbackReason = const Value.absent(),
+    this.latencyMs = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       courseId = Value(courseId),
+       topic = Value(topic),
+       explanation = Value(explanation),
+       createdAt = Value(createdAt);
+  static Insertable<LocalFeynmanSession> custom({
+    Expression<String>? id,
+    Expression<String>? courseId,
+    Expression<String>? topic,
+    Expression<String>? explanation,
+    Expression<int>? score,
+    Expression<String>? mastery,
+    Expression<String>? feedback,
+    Expression<String>? missingPointsJson,
+    Expression<String>? misconceptionsJson,
+    Expression<String>? followUpQuestion,
+    Expression<String>? citationsJson,
+    Expression<int>? retrievedChunks,
+    Expression<String>? model,
+    Expression<String>? engine,
+    Expression<String>? provider,
+    Expression<bool>? fallbackUsed,
+    Expression<String>? fallbackReason,
+    Expression<int>? latencyMs,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (courseId != null) 'course_id': courseId,
+      if (topic != null) 'topic': topic,
+      if (explanation != null) 'explanation': explanation,
+      if (score != null) 'score': score,
+      if (mastery != null) 'mastery': mastery,
+      if (feedback != null) 'feedback': feedback,
+      if (missingPointsJson != null) 'missing_points_json': missingPointsJson,
+      if (misconceptionsJson != null) 'misconceptions_json': misconceptionsJson,
+      if (followUpQuestion != null) 'follow_up_question': followUpQuestion,
+      if (citationsJson != null) 'citations_json': citationsJson,
+      if (retrievedChunks != null) 'retrieved_chunks': retrievedChunks,
+      if (model != null) 'model': model,
+      if (engine != null) 'engine': engine,
+      if (provider != null) 'provider': provider,
+      if (fallbackUsed != null) 'fallback_used': fallbackUsed,
+      if (fallbackReason != null) 'fallback_reason': fallbackReason,
+      if (latencyMs != null) 'latency_ms': latencyMs,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalFeynmanSessionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? courseId,
+    Value<String>? topic,
+    Value<String>? explanation,
+    Value<int>? score,
+    Value<String>? mastery,
+    Value<String>? feedback,
+    Value<String>? missingPointsJson,
+    Value<String>? misconceptionsJson,
+    Value<String>? followUpQuestion,
+    Value<String>? citationsJson,
+    Value<int>? retrievedChunks,
+    Value<String>? model,
+    Value<String>? engine,
+    Value<String>? provider,
+    Value<bool>? fallbackUsed,
+    Value<String>? fallbackReason,
+    Value<int>? latencyMs,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return LocalFeynmanSessionsCompanion(
+      id: id ?? this.id,
+      courseId: courseId ?? this.courseId,
+      topic: topic ?? this.topic,
+      explanation: explanation ?? this.explanation,
+      score: score ?? this.score,
+      mastery: mastery ?? this.mastery,
+      feedback: feedback ?? this.feedback,
+      missingPointsJson: missingPointsJson ?? this.missingPointsJson,
+      misconceptionsJson: misconceptionsJson ?? this.misconceptionsJson,
+      followUpQuestion: followUpQuestion ?? this.followUpQuestion,
+      citationsJson: citationsJson ?? this.citationsJson,
+      retrievedChunks: retrievedChunks ?? this.retrievedChunks,
+      model: model ?? this.model,
+      engine: engine ?? this.engine,
+      provider: provider ?? this.provider,
+      fallbackUsed: fallbackUsed ?? this.fallbackUsed,
+      fallbackReason: fallbackReason ?? this.fallbackReason,
+      latencyMs: latencyMs ?? this.latencyMs,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (courseId.present) {
+      map['course_id'] = Variable<String>(courseId.value);
+    }
+    if (topic.present) {
+      map['topic'] = Variable<String>(topic.value);
+    }
+    if (explanation.present) {
+      map['explanation'] = Variable<String>(explanation.value);
+    }
+    if (score.present) {
+      map['score'] = Variable<int>(score.value);
+    }
+    if (mastery.present) {
+      map['mastery'] = Variable<String>(mastery.value);
+    }
+    if (feedback.present) {
+      map['feedback'] = Variable<String>(feedback.value);
+    }
+    if (missingPointsJson.present) {
+      map['missing_points_json'] = Variable<String>(missingPointsJson.value);
+    }
+    if (misconceptionsJson.present) {
+      map['misconceptions_json'] = Variable<String>(misconceptionsJson.value);
+    }
+    if (followUpQuestion.present) {
+      map['follow_up_question'] = Variable<String>(followUpQuestion.value);
+    }
+    if (citationsJson.present) {
+      map['citations_json'] = Variable<String>(citationsJson.value);
+    }
+    if (retrievedChunks.present) {
+      map['retrieved_chunks'] = Variable<int>(retrievedChunks.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (engine.present) {
+      map['engine'] = Variable<String>(engine.value);
+    }
+    if (provider.present) {
+      map['provider'] = Variable<String>(provider.value);
+    }
+    if (fallbackUsed.present) {
+      map['fallback_used'] = Variable<bool>(fallbackUsed.value);
+    }
+    if (fallbackReason.present) {
+      map['fallback_reason'] = Variable<String>(fallbackReason.value);
+    }
+    if (latencyMs.present) {
+      map['latency_ms'] = Variable<int>(latencyMs.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalFeynmanSessionsCompanion(')
+          ..write('id: $id, ')
+          ..write('courseId: $courseId, ')
+          ..write('topic: $topic, ')
+          ..write('explanation: $explanation, ')
+          ..write('score: $score, ')
+          ..write('mastery: $mastery, ')
+          ..write('feedback: $feedback, ')
+          ..write('missingPointsJson: $missingPointsJson, ')
+          ..write('misconceptionsJson: $misconceptionsJson, ')
+          ..write('followUpQuestion: $followUpQuestion, ')
+          ..write('citationsJson: $citationsJson, ')
+          ..write('retrievedChunks: $retrievedChunks, ')
+          ..write('model: $model, ')
+          ..write('engine: $engine, ')
+          ..write('provider: $provider, ')
+          ..write('fallbackUsed: $fallbackUsed, ')
+          ..write('fallbackReason: $fallbackReason, ')
+          ..write('latencyMs: $latencyMs, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PendingReviewsTable extends PendingReviews
     with TableInfo<$PendingReviewsTable, PendingReview> {
   @override
@@ -3395,6 +4450,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $LocalQuizQuestionsTable localQuizQuestions =
       $LocalQuizQuestionsTable(this);
+  late final $LocalFeynmanSessionsTable localFeynmanSessions =
+      $LocalFeynmanSessionsTable(this);
   late final $PendingReviewsTable pendingReviews = $PendingReviewsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -3407,6 +4464,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localChatMessages,
     localFlashcards,
     localQuizQuestions,
+    localFeynmanSessions,
     pendingReviews,
   ];
 }
@@ -4966,6 +6024,504 @@ typedef $$LocalQuizQuestionsTableProcessedTableManager =
       LocalQuizQuestion,
       PrefetchHooks Function()
     >;
+typedef $$LocalFeynmanSessionsTableCreateCompanionBuilder =
+    LocalFeynmanSessionsCompanion Function({
+      required String id,
+      required String courseId,
+      required String topic,
+      required String explanation,
+      Value<int> score,
+      Value<String> mastery,
+      Value<String> feedback,
+      Value<String> missingPointsJson,
+      Value<String> misconceptionsJson,
+      Value<String> followUpQuestion,
+      Value<String> citationsJson,
+      Value<int> retrievedChunks,
+      Value<String> model,
+      Value<String> engine,
+      Value<String> provider,
+      Value<bool> fallbackUsed,
+      Value<String> fallbackReason,
+      Value<int> latencyMs,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$LocalFeynmanSessionsTableUpdateCompanionBuilder =
+    LocalFeynmanSessionsCompanion Function({
+      Value<String> id,
+      Value<String> courseId,
+      Value<String> topic,
+      Value<String> explanation,
+      Value<int> score,
+      Value<String> mastery,
+      Value<String> feedback,
+      Value<String> missingPointsJson,
+      Value<String> misconceptionsJson,
+      Value<String> followUpQuestion,
+      Value<String> citationsJson,
+      Value<int> retrievedChunks,
+      Value<String> model,
+      Value<String> engine,
+      Value<String> provider,
+      Value<bool> fallbackUsed,
+      Value<String> fallbackReason,
+      Value<int> latencyMs,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$LocalFeynmanSessionsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalFeynmanSessionsTable> {
+  $$LocalFeynmanSessionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get courseId => $composableBuilder(
+    column: $table.courseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get topic => $composableBuilder(
+    column: $table.topic,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get explanation => $composableBuilder(
+    column: $table.explanation,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get score => $composableBuilder(
+    column: $table.score,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mastery => $composableBuilder(
+    column: $table.mastery,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get feedback => $composableBuilder(
+    column: $table.feedback,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get missingPointsJson => $composableBuilder(
+    column: $table.missingPointsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get misconceptionsJson => $composableBuilder(
+    column: $table.misconceptionsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get followUpQuestion => $composableBuilder(
+    column: $table.followUpQuestion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get citationsJson => $composableBuilder(
+    column: $table.citationsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get retrievedChunks => $composableBuilder(
+    column: $table.retrievedChunks,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get engine => $composableBuilder(
+    column: $table.engine,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get fallbackUsed => $composableBuilder(
+    column: $table.fallbackUsed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fallbackReason => $composableBuilder(
+    column: $table.fallbackReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get latencyMs => $composableBuilder(
+    column: $table.latencyMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalFeynmanSessionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalFeynmanSessionsTable> {
+  $$LocalFeynmanSessionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get courseId => $composableBuilder(
+    column: $table.courseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get topic => $composableBuilder(
+    column: $table.topic,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get explanation => $composableBuilder(
+    column: $table.explanation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get score => $composableBuilder(
+    column: $table.score,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mastery => $composableBuilder(
+    column: $table.mastery,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get feedback => $composableBuilder(
+    column: $table.feedback,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get missingPointsJson => $composableBuilder(
+    column: $table.missingPointsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get misconceptionsJson => $composableBuilder(
+    column: $table.misconceptionsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get followUpQuestion => $composableBuilder(
+    column: $table.followUpQuestion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get citationsJson => $composableBuilder(
+    column: $table.citationsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get retrievedChunks => $composableBuilder(
+    column: $table.retrievedChunks,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get engine => $composableBuilder(
+    column: $table.engine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get fallbackUsed => $composableBuilder(
+    column: $table.fallbackUsed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fallbackReason => $composableBuilder(
+    column: $table.fallbackReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get latencyMs => $composableBuilder(
+    column: $table.latencyMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalFeynmanSessionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalFeynmanSessionsTable> {
+  $$LocalFeynmanSessionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get courseId =>
+      $composableBuilder(column: $table.courseId, builder: (column) => column);
+
+  GeneratedColumn<String> get topic =>
+      $composableBuilder(column: $table.topic, builder: (column) => column);
+
+  GeneratedColumn<String> get explanation => $composableBuilder(
+    column: $table.explanation,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get score =>
+      $composableBuilder(column: $table.score, builder: (column) => column);
+
+  GeneratedColumn<String> get mastery =>
+      $composableBuilder(column: $table.mastery, builder: (column) => column);
+
+  GeneratedColumn<String> get feedback =>
+      $composableBuilder(column: $table.feedback, builder: (column) => column);
+
+  GeneratedColumn<String> get missingPointsJson => $composableBuilder(
+    column: $table.missingPointsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get misconceptionsJson => $composableBuilder(
+    column: $table.misconceptionsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get followUpQuestion => $composableBuilder(
+    column: $table.followUpQuestion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get citationsJson => $composableBuilder(
+    column: $table.citationsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get retrievedChunks => $composableBuilder(
+    column: $table.retrievedChunks,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  GeneratedColumn<String> get engine =>
+      $composableBuilder(column: $table.engine, builder: (column) => column);
+
+  GeneratedColumn<String> get provider =>
+      $composableBuilder(column: $table.provider, builder: (column) => column);
+
+  GeneratedColumn<bool> get fallbackUsed => $composableBuilder(
+    column: $table.fallbackUsed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fallbackReason => $composableBuilder(
+    column: $table.fallbackReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get latencyMs =>
+      $composableBuilder(column: $table.latencyMs, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$LocalFeynmanSessionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalFeynmanSessionsTable,
+          LocalFeynmanSession,
+          $$LocalFeynmanSessionsTableFilterComposer,
+          $$LocalFeynmanSessionsTableOrderingComposer,
+          $$LocalFeynmanSessionsTableAnnotationComposer,
+          $$LocalFeynmanSessionsTableCreateCompanionBuilder,
+          $$LocalFeynmanSessionsTableUpdateCompanionBuilder,
+          (
+            LocalFeynmanSession,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalFeynmanSessionsTable,
+              LocalFeynmanSession
+            >,
+          ),
+          LocalFeynmanSession,
+          PrefetchHooks Function()
+        > {
+  $$LocalFeynmanSessionsTableTableManager(
+    _$AppDatabase db,
+    $LocalFeynmanSessionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalFeynmanSessionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalFeynmanSessionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalFeynmanSessionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> courseId = const Value.absent(),
+                Value<String> topic = const Value.absent(),
+                Value<String> explanation = const Value.absent(),
+                Value<int> score = const Value.absent(),
+                Value<String> mastery = const Value.absent(),
+                Value<String> feedback = const Value.absent(),
+                Value<String> missingPointsJson = const Value.absent(),
+                Value<String> misconceptionsJson = const Value.absent(),
+                Value<String> followUpQuestion = const Value.absent(),
+                Value<String> citationsJson = const Value.absent(),
+                Value<int> retrievedChunks = const Value.absent(),
+                Value<String> model = const Value.absent(),
+                Value<String> engine = const Value.absent(),
+                Value<String> provider = const Value.absent(),
+                Value<bool> fallbackUsed = const Value.absent(),
+                Value<String> fallbackReason = const Value.absent(),
+                Value<int> latencyMs = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalFeynmanSessionsCompanion(
+                id: id,
+                courseId: courseId,
+                topic: topic,
+                explanation: explanation,
+                score: score,
+                mastery: mastery,
+                feedback: feedback,
+                missingPointsJson: missingPointsJson,
+                misconceptionsJson: misconceptionsJson,
+                followUpQuestion: followUpQuestion,
+                citationsJson: citationsJson,
+                retrievedChunks: retrievedChunks,
+                model: model,
+                engine: engine,
+                provider: provider,
+                fallbackUsed: fallbackUsed,
+                fallbackReason: fallbackReason,
+                latencyMs: latencyMs,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String courseId,
+                required String topic,
+                required String explanation,
+                Value<int> score = const Value.absent(),
+                Value<String> mastery = const Value.absent(),
+                Value<String> feedback = const Value.absent(),
+                Value<String> missingPointsJson = const Value.absent(),
+                Value<String> misconceptionsJson = const Value.absent(),
+                Value<String> followUpQuestion = const Value.absent(),
+                Value<String> citationsJson = const Value.absent(),
+                Value<int> retrievedChunks = const Value.absent(),
+                Value<String> model = const Value.absent(),
+                Value<String> engine = const Value.absent(),
+                Value<String> provider = const Value.absent(),
+                Value<bool> fallbackUsed = const Value.absent(),
+                Value<String> fallbackReason = const Value.absent(),
+                Value<int> latencyMs = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalFeynmanSessionsCompanion.insert(
+                id: id,
+                courseId: courseId,
+                topic: topic,
+                explanation: explanation,
+                score: score,
+                mastery: mastery,
+                feedback: feedback,
+                missingPointsJson: missingPointsJson,
+                misconceptionsJson: misconceptionsJson,
+                followUpQuestion: followUpQuestion,
+                citationsJson: citationsJson,
+                retrievedChunks: retrievedChunks,
+                model: model,
+                engine: engine,
+                provider: provider,
+                fallbackUsed: fallbackUsed,
+                fallbackReason: fallbackReason,
+                latencyMs: latencyMs,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalFeynmanSessionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalFeynmanSessionsTable,
+      LocalFeynmanSession,
+      $$LocalFeynmanSessionsTableFilterComposer,
+      $$LocalFeynmanSessionsTableOrderingComposer,
+      $$LocalFeynmanSessionsTableAnnotationComposer,
+      $$LocalFeynmanSessionsTableCreateCompanionBuilder,
+      $$LocalFeynmanSessionsTableUpdateCompanionBuilder,
+      (
+        LocalFeynmanSession,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalFeynmanSessionsTable,
+          LocalFeynmanSession
+        >,
+      ),
+      LocalFeynmanSession,
+      PrefetchHooks Function()
+    >;
 typedef $$PendingReviewsTableCreateCompanionBuilder =
     PendingReviewsCompanion Function({
       Value<int> id,
@@ -5201,6 +6757,8 @@ class $AppDatabaseManager {
       $$LocalFlashcardsTableTableManager(_db, _db.localFlashcards);
   $$LocalQuizQuestionsTableTableManager get localQuizQuestions =>
       $$LocalQuizQuestionsTableTableManager(_db, _db.localQuizQuestions);
+  $$LocalFeynmanSessionsTableTableManager get localFeynmanSessions =>
+      $$LocalFeynmanSessionsTableTableManager(_db, _db.localFeynmanSessions);
   $$PendingReviewsTableTableManager get pendingReviews =>
       $$PendingReviewsTableTableManager(_db, _db.pendingReviews);
 }

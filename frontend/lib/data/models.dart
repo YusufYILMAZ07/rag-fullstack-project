@@ -799,6 +799,175 @@ class StudySet {
 }
 
 // ---------------------------------------------------------------------------
+// Feynman aktif öğrenme
+// ---------------------------------------------------------------------------
+
+/// Ustalık rozetleri: backend `MasteryLevel` ile aynı eşikler.
+class MasteryLevels {
+  const MasteryLevels._();
+
+  static const beginner = 'beginner';
+  static const developing = 'developing';
+  static const proficient = 'proficient';
+  static const mastered = 'mastered';
+
+  /// Geçme eşiği: `iyi` ve üzeri (>= 65).
+  static const passingScore = 65;
+
+  /// Puanı rozete çevirir (sunucu `mastery` göndermezse yedek yol).
+  static String fromScore(int score) {
+    if (score >= 85) {
+      return mastered;
+    }
+    if (score >= passingScore) {
+      return proficient;
+    }
+    if (score >= 40) {
+      return developing;
+    }
+    return beginner;
+  }
+
+  static String label(String mastery) => switch (mastery) {
+    beginner => 'Başlangıç',
+    developing => 'Gelişiyor',
+    proficient => 'İyi',
+    mastered => 'Ustalaştı',
+    _ => mastery,
+  };
+}
+
+/// Bağlamla çelişen tek bir yanlış anlama ve doğrusu.
+class Misconception {
+  const Misconception({
+    required this.misconception,
+    required this.correction,
+    this.severity = 'medium',
+  });
+
+  factory Misconception.fromJson(Map<String, dynamic> json) => Misconception(
+    misconception: _str(json['misconception']),
+    correction: _str(json['correction']),
+    severity: _str(json['severity'], 'medium'),
+  );
+
+  final String misconception;
+  final String correction;
+
+  /// `low` | `medium` | `high`.
+  final String severity;
+
+  String get severityLabel => switch (severity) {
+    'low' => 'Düşük',
+    'high' => 'Yüksek',
+    _ => 'Orta',
+  };
+
+  Map<String, dynamic> toJson() => {
+    'misconception': misconception,
+    'correction': correction,
+    'severity': severity,
+  };
+
+  static List<Misconception> listFrom(Object? raw) => _list(raw)
+      .whereType<Map<String, dynamic>>()
+      .map(Misconception.fromJson)
+      .toList(growable: false);
+}
+
+/// Tek bir Feynman değerlendirmesi (kaydedilmişse `id` doludur).
+class FeynmanEvaluation {
+  const FeynmanEvaluation({
+    required this.id,
+    required this.courseId,
+    required this.topic,
+    required this.explanation,
+    required this.score,
+    required this.createdAt,
+    this.mastery = MasteryLevels.beginner,
+    this.masteryLabelOverride = '',
+    this.feedback = '',
+    this.missingPoints = const [],
+    this.misconceptions = const [],
+    this.followUpQuestion = '',
+    this.citations = const [],
+    this.retrievedChunks = 0,
+    this.model = '',
+    this.engine = '',
+    this.provider = '',
+    this.fallbackUsed = false,
+    this.fallbackReason = '',
+    this.latencyMs = 0,
+  });
+
+  factory FeynmanEvaluation.fromJson(Map<String, dynamic> json) {
+    final score = _int(json['score']);
+    return FeynmanEvaluation(
+      id: _str(json['id']),
+      courseId: _str(json['course_id']),
+      topic: _str(json['topic']),
+      explanation: _str(json['explanation']),
+      score: score,
+      mastery: _str(json['mastery'], MasteryLevels.fromScore(score)),
+      masteryLabelOverride: _str(json['mastery_label']),
+      feedback: _str(json['feedback']),
+      missingPoints: _list(
+        json['missing_points'],
+      ).map((item) => _str(item)).where((item) => item.isNotEmpty).toList(),
+      misconceptions: Misconception.listFrom(json['misconceptions']),
+      followUpQuestion: _str(json['follow_up_question']),
+      citations: Citation.listFrom(json['citations']),
+      retrievedChunks: _int(json['retrieved_chunks']),
+      model: _str(json['model']),
+      engine: _str(json['engine']),
+      provider: _str(json['provider']),
+      fallbackUsed: json['fallback_used'] == true,
+      fallbackReason: _str(json['fallback_reason']),
+      latencyMs: _int(json['latency_ms']),
+      createdAt: _date(json['created_at']),
+    );
+  }
+
+  final String id;
+  final String courseId;
+  final String topic;
+  final String explanation;
+  final int score;
+
+  /// `beginner` | `developing` | `proficient` | `mastered`.
+  final String mastery;
+
+  /// Sunucunun gönderdiği Türkçe rozet etiketi (boşsa yerelde hesaplanır).
+  final String masteryLabelOverride;
+  final String feedback;
+  final List<String> missingPoints;
+  final List<Misconception> misconceptions;
+  final String followUpQuestion;
+  final List<Citation> citations;
+  final int retrievedChunks;
+  final String model;
+  final String engine;
+  final String provider;
+  final bool fallbackUsed;
+  final String fallbackReason;
+  final int latencyMs;
+  final DateTime createdAt;
+
+  String get masteryLabel => masteryLabelOverride.isNotEmpty
+      ? masteryLabelOverride
+      : MasteryLevels.label(mastery);
+
+  int get misconceptionCount => misconceptions.length;
+
+  /// Ustalık eşiği (>= 65) geçildi mi?
+  bool get passed => score >= MasteryLevels.passingScore;
+
+  /// Yüksek şiddetli yanılgı sayısı (arayüz rozetinde kullanılır).
+  int get severeMisconceptionCount =>
+      misconceptions.where((item) => item.severity == 'high').length;
+}
+
+// ---------------------------------------------------------------------------
 // SSE olayları
 // ---------------------------------------------------------------------------
 

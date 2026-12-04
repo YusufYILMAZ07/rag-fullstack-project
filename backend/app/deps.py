@@ -15,6 +15,7 @@ from .rag.qa import QaService
 from .rag.retriever import HybridRetriever
 from .rag.vector_store import VectorStore
 from .services.export_service import ExportService
+from .services.feynman_service import FeynmanService
 from .services.ingest_service import IngestService
 from .services.llm_router import LlmRouter
 from .services.note_service import NoteService
@@ -66,6 +67,13 @@ def get_study_service() -> StudyService:
 
 
 @lru_cache(maxsize=1)
+def get_feynman_service() -> FeynmanService:
+    """Feynman değerlendirmesi: hibrit getirim + LLM (atıflar deterministik)."""
+    return FeynmanService(get_settings(), get_retriever(), get_llm())
+
+
+
+@lru_cache(maxsize=1)
 def get_ingest_service() -> IngestService:
     return IngestService(
         get_settings(), get_vector_store(), get_bm25_store(), get_embedder()
@@ -92,6 +100,7 @@ _FACTORIES = (
     get_qa_service,
     get_note_service,
     get_study_service,
+    get_feynman_service,
     get_ingest_service,
     get_export_service,
     get_progress_hub,

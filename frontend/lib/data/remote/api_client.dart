@@ -602,6 +602,52 @@ class ApiClient {
     return ReviewResult.fromJson(_map(raw));
   }
 
+  // -------------------------------------------------------------------------
+  // Feynman aktif öğrenme
+  // -------------------------------------------------------------------------
+
+  /// Anlatımı ders materyaline göre değerlendirir; sunucu sonucu kaydeder.
+  ///
+  /// Dersin indekslenmiş içeriği yoksa sunucu `404` döner; model geçerli JSON
+  /// üretemezse `503`. Her ikisi de [ApiException] olarak yükselir.
+  Future<FeynmanEvaluation> evaluateFeynman({
+    required String courseId,
+    required String topic,
+    required String explanation,
+    int? topK,
+    Duration timeout = const Duration(minutes: 3),
+  }) async {
+    final raw = await _send(
+      'POST',
+      '/api/courses/$courseId/feynman/evaluate',
+      body: {'topic': topic, 'explanation': explanation, 'top_k': topK},
+      timeout: timeout,
+    );
+    return FeynmanEvaluation.fromJson(_map(raw));
+  }
+
+  /// Geçmiş değerlendirmeler (yeniden eskiye).
+  Future<List<FeynmanEvaluation>> feynmanHistory(
+    String courseId, {
+    int limit = 20,
+  }) async {
+    final raw = _list(
+      await _send(
+        'GET',
+        '/api/courses/$courseId/feynman/history',
+        query: {'limit': limit},
+      ),
+    );
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(FeynmanEvaluation.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<void> deleteFeynmanSession(String sessionId) async {
+    await _send('DELETE', '/api/feynman/$sessionId');
+  }
+
   static String? filenameFromDisposition(String? header) {
     if (header == null || header.isEmpty) {
       return null;

@@ -24,6 +24,7 @@ from .db.session import dispose_db, get_session_factory, init_db
 from .routers import chat as chat_router
 from .routers import courses as courses_router
 from .routers import documents as documents_router
+from .routers import feynman as feynman_router
 from .routers import health as health_router
 from .routers import notes as notes_router
 from .routers import settings as settings_router
@@ -122,6 +123,7 @@ def create_app() -> FastAPI:
     application.include_router(notes_router.router, prefix=settings.api_prefix)
     application.include_router(chat_router.router, prefix=settings.api_prefix)
     application.include_router(study_router.router, prefix=settings.api_prefix)
+    application.include_router(feynman_router.router, prefix=settings.api_prefix)
 
     @application.get("/", tags=["meta"], summary="Uygulama bilgisi")
     async def root() -> dict[str, object]:

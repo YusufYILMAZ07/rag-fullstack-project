@@ -7,12 +7,13 @@ import '../../providers/app_providers.dart';
 import '../../providers/sync_controller.dart';
 import '../common/widgets/empty_state.dart';
 import '../common/widgets/error_card.dart';
+import 'widgets/feynman_view.dart';
 import 'widgets/flashcard_view.dart';
 import 'widgets/quiz_view.dart';
 
-enum _StudyMode { cards, quiz }
+enum _StudyMode { cards, quiz, feynman }
 
-/// Çalışma Merkezi: flashcard (SM-2) ve mini quiz sekmeleri.
+/// Çalışma Merkezi: flashcard (SM-2), mini quiz ve Feynman sekmeleri.
 class StudyScreen extends ConsumerStatefulWidget {
   const StudyScreen({super.key});
 
@@ -101,6 +102,11 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                 icon: Icon(Icons.quiz_outlined, size: 18),
                 label: Text('Mini Quiz'),
               ),
+              ButtonSegment(
+                value: _StudyMode.feynman,
+                icon: Icon(Icons.psychology_alt_outlined, size: 18),
+                label: Text('Feynman'),
+              ),
             ],
             selected: {_mode},
             onSelectionChanged: (selection) =>
@@ -112,7 +118,8 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Kart/soru önbelleği doluysa hata yalnızca üst şeritte gösterilir.
-              if ((cardsAsync.hasError || quizAsync.hasError) &&
+              if (_mode != _StudyMode.feynman &&
+                  (cardsAsync.hasError || quizAsync.hasError) &&
                   (cards.isNotEmpty || questions.isNotEmpty))
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
@@ -127,10 +134,11 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                   ),
                 ),
               Expanded(
-                child:
-                    (cardsAsync.hasError || quizAsync.hasError) &&
-                        cards.isEmpty &&
-                        questions.isEmpty
+                child: _mode == _StudyMode.feynman
+                    ? FeynmanView(courseId: course.id)
+                    : (cardsAsync.hasError || quizAsync.hasError) &&
+                          cards.isEmpty &&
+                          questions.isEmpty
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),

@@ -6,6 +6,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     Float,
     ForeignKey,
     Index,
@@ -144,6 +145,39 @@ class Flashcard(Base):
     repetitions: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     due_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
     last_reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+
+class FeynmanSession(Base):
+    """Feynman tekniğiyle yapılan aktif öğrenme değerlendirmesi.
+
+    Öğrencinin kendi cümleleriyle anlattığı konu, bağlama (indekslenmiş PDF
+    parçalarına) göre puanlanır; eksik noktalar ve kavram yanılgıları saklanır.
+    """
+
+    __tablename__ = "feynman_sessions"
+    __table_args__ = (Index("ix_feynman_sessions_course_created", "course_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    course_id: Mapped[str] = mapped_column(
+        ForeignKey("courses.id", ondelete="CASCADE"), nullable=False
+    )
+    topic: Mapped[str] = mapped_column(String(200), nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    mastery: Mapped[str] = mapped_column(String(24), nullable=False, default="beginner")
+    feedback: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    missing_points: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    misconceptions: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    follow_up_question: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    citations: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    retrieved_chunks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    model: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    engine: Mapped[str] = mapped_column(String(16), nullable=False, default="")
+    provider: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    fallback_used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    fallback_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
 
 

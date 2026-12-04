@@ -9,6 +9,7 @@ import '../data/remote/api_client.dart';
 import '../data/repositories/chat_repository.dart';
 import '../data/repositories/course_repository.dart';
 import '../data/repositories/document_repository.dart';
+import '../data/repositories/feynman_repository.dart';
 import '../data/repositories/note_repository.dart';
 import '../data/repositories/study_repository.dart';
 
@@ -135,6 +136,14 @@ final studyRepositoryProvider = Provider<StudyRepository>(
   ),
 );
 
+/// Feynman değerlendirmesi + cihaz içi geçmiş önbelleği.
+final feynmanRepositoryProvider = Provider<FeynmanRepository>(
+  (ref) => FeynmanRepository(
+    db: ref.watch(databaseProvider),
+    api: ref.watch(apiClientProvider),
+  ),
+);
+
 // ---------------------------------------------------------------------------
 // Seçili ders
 // ---------------------------------------------------------------------------
@@ -204,6 +213,13 @@ final quizProvider = StreamProvider.autoDispose
 final pendingReviewsProvider = StreamProvider<int>(
   (ref) => ref.watch(studyRepositoryProvider).watchPendingCount(),
 );
+
+/// Feynman değerlendirme geçmişi (yerel önbellek → çevrimdışı okunur).
+final feynmanHistoryProvider = StreamProvider.autoDispose
+    .family<List<FeynmanEvaluation>, String>(
+      (ref, courseId) =>
+          ref.watch(feynmanRepositoryProvider).watchHistory(courseId),
+    );
 
 /// Sistem sağlığı (Ollama, bge-m3, ChromaDB, OCR).
 final healthProvider = FutureProvider<HealthStatus>(
