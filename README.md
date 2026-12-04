@@ -13,9 +13,9 @@
 **Durum:** Adım 4/4 tamamlandı — backend `/api` sözleşmesi (ders, belge, not, sohbet,
 çalışma, **Feynman değerlendirmesi**, **hibrit LLM ayarları**), Flutter + `drift` tabanlı
 **offline-first** istemci (uygulama içi **AI motoru ayarları** + yanıtı üreten motoru
-gösteren **canlı rozetler**) ve
-**RAG benchmark paketi** (sentetik Türkçe korpus, getirim + uçtan uca yanıt/atıf ölçümü, tez
-tabloları) hazır. Ölçüm raporu: [`docs/benchmark_report.md`](docs/benchmark_report.md).
+gösteren **canlı rozetler**) ve **RAG benchmark paketi** (sentetik Türkçe korpus, getirim
++ uçtan uca yanıt/atıf ölçümü, tez tabloları) hazır. Ölçüm raporu:
+[`docs/benchmark_report.md`](docs/benchmark_report.md).
 
 ---
 
@@ -387,8 +387,7 @@ konuyu kendi cümleleriyle anlatıp puan aldığı akıştır:
 `POST /api/courses/{id}/feynman/evaluate` → puan göstergesi (0–100), ustalık
 rozeti (`Başlangıç` · `Gelişiyor` · `İyi` · `Ustalaştı`; geçme eşiği 65), eksik
 noktalar, kavram yanılgısı kartları (şiddet: Düşük/Orta/Yüksek + doğrusu), Sokratik
-takip sorusu
-ve `CitationCard` kanıtları. Puanlama **yalnızca sunucuda** yapılır (ders
+takip sorusu ve `CitationCard` kanıtları. Puanlama **yalnızca sunucuda** yapılır (ders
 materyalinden getirim gerekir); geçmiş ise `LocalFeynmanSessions` tablosunda
 önbelleklenir, listeden açılır ve silinebilir. `FeynmanRepository.refresh`
 sunucu geçmişini upsert edip dönen kimlikler dışındaki satırları budar (başka
